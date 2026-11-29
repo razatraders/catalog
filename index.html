@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#1a56db" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="IMG_20261113_171315.jpg" />
@@ -134,6 +134,14 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 .num-grid-3 input{margin:0!important;padding:6px 6px!important;font-size:13px!important;text-align:center;font-weight:700}
 .bulk-exp-box{background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:9px;margin-bottom:10px}
 .prod-sel-chk{width:18px;height:18px;margin:0;accent-color:var(--p);cursor:pointer;flex-shrink:0}
+.zoom-modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;flex-direction:column;z-index:250;touch-action:none}
+.zoom-top-bar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(0,0,0,.6);color:#fff;gap:8px;flex-shrink:0}
+.zoom-stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.zoom-stage img{max-width:100%;max-height:100%;border-radius:8px;transition:width .15s ease;display:block;margin:auto}
+.cart-mini-qty{display:inline-flex;align-items:center;gap:4px;margin-top:4px}
+.cart-mini-btn{width:24px;height:24px;border-radius:5px;border:none;background:var(--p);color:#fff;font-size:14px;font-weight:700;cursor:pointer;line-height:1}
+.cart-del-btn{background:var(--d);color:#fff;border:none;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:700;cursor:pointer}
+.ord-tools-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -370,19 +378,31 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div class="dash-card"><div class="dl">Est. Profit (Private)</div><div class="dv" style="color:var(--s);" id="dashEstProfit">₹0</div></div>
     </div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
         <h3>Orders (<span id="totalOrdCount">0</span>)</h3>
-        <div style="display:flex;gap:5px;">
-          <button type="button" class="btn-sm" style="background:#0f766e;" onclick="openPickingListModal()">📦 Total Packing List</button>
-          <button type="button" class="btn-sm" style="background:var(--p);" onclick="loadAdminRecords(true)">Refresh</button>
-        </div>
+        <button type="button" class="btn-sm" style="background:var(--p);" onclick="loadAdminRecords(true)">Refresh</button>
       </div>
-      <input type="text" id="adminOrdSearch" placeholder="Search shop, mobile, market, salesman..." oninput="renderAdminOrders()" style="margin-bottom:8px;" />
+      <div class="ord-tools-row">
+        <button type="button" class="btn-sm" style="background:#0f766e;" onclick="openPickingListModal()">📦 Packing List</button>
+        <button type="button" class="btn-sm" style="background:#dc2626;" onclick="openVasooliModal()">📒 Vasooli</button>
+        <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openStaffReportModal()">📊 Staff</button>
+        <button type="button" class="btn-sm" style="background:#d97706;" onclick="openStockAnalyticsModal()">🔥 Top / ❄️ Slow</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input type="text" id="adminOrdSearch" placeholder="Search shop, mobile, market..." oninput="renderAdminOrders()" style="margin:0;flex:1;" />
+        <select id="adminOrdDateFilter" onchange="renderAdminOrders()" style="margin:0;width:118px;padding:7px;font-size:12px;font-weight:600;">
+          <option value="ALL">All Dates</option>
+          <option value="TODAY">Today</option>
+          <option value="WEEK">This Week</option>
+          <option value="MONTH">This Month</option>
+        </select>
+      </div>
       <div class="ord-filter-pills" id="adminOrdFilterPills">
         <button type="button" class="ord-fpill active" data-st="ALL" onclick="setAdminOrdFilter('ALL')">All</button>
         <button type="button" class="ord-fpill" data-st="New" onclick="setAdminOrdFilter('New')">New</button>
         <button type="button" class="ord-fpill" data-st="Accepted" onclick="setAdminOrdFilter('Accepted')">Accepted</button>
         <button type="button" class="ord-fpill" data-st="Completed" onclick="setAdminOrdFilter('Completed')">Completed</button>
+        <button type="button" class="ord-fpill" data-st="Hold" id="ordHoldPill" onclick="setAdminOrdFilter('Hold')">⏳ Hold (0)</button>
         <button type="button" class="ord-fpill" data-st="Unpaid" onclick="setAdminOrdFilter('Unpaid')">Unpaid / Baki</button>
       </div>
       <div id="adminOrdList"></div>
@@ -396,6 +416,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <h3>Registered Users (<span id="totalCustCount">0</span>)</h3>
         <button class="btn-sm" style="background:var(--p);" onclick="loadAdminRecords(true)">Refresh</button>
       </div>
+      <input type="text" id="adminCustSearch" placeholder="Search user name or mobile..." oninput="renderAdminCustomers()" style="margin-bottom:8px;" />
       <div style="display:flex;gap:6px;margin-bottom:10px;">
         <input type="tel" id="manualBlockNum" maxlength="10" placeholder="Enter 10-digit no. to block" style="margin:0;" />
         <button class="btn-sm" style="background:var(--d);white-space:nowrap;" onclick="manualBlockCustomer()">Block</button>
@@ -462,6 +483,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <label>WhatsApp Number (10 Digits)</label><input type="tel" id="setWhatsapp" placeholder="Ex: 9876543210" />
         <label>Admin Login PIN</label><input type="text" id="setAdminPin" placeholder="7860" />
         <label>Minimum Order Amount (₹) (0 = No Limit)</label><input type="number" id="setMinOrderAmt" placeholder="Ex: 2000" />
+        <label>Bill Image Footer Note (Optional)</label><input type="text" id="setBillFooter" placeholder="Ex: Raza Traders, Umerkote | Goods once sold will not be returned" />
       </div>
       <button class="btn btn-s" onclick="saveSettings()">Save Settings &amp; Logo</button>
     </div>
@@ -586,7 +608,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 <!-- ADMIN ORDER EDIT (QTY, RATE, ADD ITEM, DISPATCH) & PDF MODAL -->
 <div id="adminOrdModal" class="modal-bg hidden">
   <div class="modal">
-    <h3 style="margin-bottom:6px;">Edit Order &amp; PDF</h3>
+    <h3 style="margin-bottom:6px;">Edit Order &amp; Bill Image</h3>
     <div id="aoHeader" style="font-size:12px;color:#555;margin-bottom:10px;"></div>
     <div id="aoItemsBox" style="margin-bottom:10px;"></div>
 
@@ -622,11 +644,11 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div style="color:var(--s);font-weight:600;">Total Discount: -₹<span id="aoDiscTotal">0</span></div>
       <div id="aoExtraRow" class="hidden" style="color:#b45309;font-weight:600;">Packing / Transport: +₹<span id="aoExtraVal">0</span></div>
       <div style="font-weight:700;font-size:16px;color:var(--p);">Final Bill: ₹<span id="aoFinal">0</span></div>
-      <div id="aoProfitRow" style="margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;font-weight:700;color:#0f766e;">Est. Profit: ₹<span id="aoProfitVal">0</span> <small style="font-weight:500;color:#64748b;">(Private - Not in PDF)</small></div>
+      <div id="aoProfitRow" style="margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;font-weight:700;color:#0f766e;">Est. Profit: ₹<span id="aoProfitVal">0</span> <small style="font-weight:500;color:#64748b;">(Private - Not in Bill)</small></div>
     </div>
-    <button class="btn btn-s" onclick="saveAdminOrder(true)">Save &amp; Send PDF (WhatsApp)</button>
-    <button class="btn" style="margin-top:8px;" onclick="saveAdminOrder(false)">Save &amp; Download PDF Only</button>
-    <button class="btn btn-o" style="margin-top:8px;" onclick="document.getElementById('adminOrdModal').classList.add('hidden')">Close</button>
+    <button class="btn btn-s" onclick="saveAdminOrder(true)">Save &amp; Send Bill Image (WhatsApp)</button>
+    <button class="btn" style="margin-top:8px;" onclick="saveAdminOrder(false)">Save &amp; Download Bill Image</button>
+    <button class="btn btn-o" style="margin-top:8px;" onclick="closeActiveModal('adminOrdModal')">Close</button>
   </div>
 </div>
 
@@ -640,9 +662,63 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   </div>
 </div>
 
-<div id="zoomModal" class="modal-bg hidden" onclick="this.classList.add('hidden')"><img id="zoomImg" class="img-zoom" /></div>
-<div id="toastMsg" class="toast hidden"></div>
+<!-- UPGRADED PHOTO ZOOM MODAL (NO BACKGROUND PAGE ZOOM) -->
+<div id="zoomModal" class="zoom-modal-wrap hidden">
+  <div class="zoom-top-bar">
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" class="btn-sm" style="background:rgba(255,255,255,.22);" onclick="changePhotoZoom(-0.5)">−</button>
+      <button type="button" class="btn-sm" style="background:rgba(255,255,255,.22);" onclick="resetPhotoZoom()">100%</button>
+      <button type="button" class="btn-sm" style="background:rgba(255,255,255,.22);" onclick="changePhotoZoom(0.5)">+</button>
+    </div>
+    <button type="button" class="btn-sm" style="background:#dc2626;padding:6px 12px;" onclick="closeZoomModal()">✕ Close</button>
+  </div>
+  <div id="zoomStage" class="zoom-stage" onclick="if(event.target===this)closeZoomModal()">
+    <img id="zoomImg" onclick="toggleDoubleTapZoom()" />
+  </div>
+</div>
 
+<!-- USER CATEGORY-WISE WHATSAPP MODAL -->
+<div id="userWaModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('userWaModal')">
+  <div class="modal">
+    <h3 style="margin-bottom:4px;">💬 Send WhatsApp to <span id="uwaUserName">User</span></h3>
+    <p style="font-size:11px;color:var(--m);margin-bottom:10px;">Select <strong>1 Category</strong> to send only its link &amp; password, or open normal chat:</p>
+    <div id="uwaCatBtns" style="display:flex;flex-direction:column;gap:7px;"></div>
+    <button class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('userWaModal')">Close</button>
+  </div>
+</div>
+
+<!-- VASOOLI / PARTY-WISE BAKI LIST MODAL -->
+<div id="vasooliModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('vasooliModal')">
+  <div class="modal">
+    <h3 style="margin-bottom:4px;">📒 Vasooli / Baki List</h3>
+    <p id="vasooliSummaryTxt" style="font-size:12px;color:var(--d);font-weight:700;margin-bottom:10px;"></p>
+    <div id="vasooliListBody"></div>
+    <button class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('vasooliModal')">Close</button>
+  </div>
+</div>
+
+<!-- STAFF / SALESMAN REPORT MODAL -->
+<div id="staffReportModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('staffReportModal')">
+  <div class="modal">
+    <h3 style="margin-bottom:8px;">📊 Salesman-wise Sale Report</h3>
+    <div id="staffReportBody"></div>
+    <button class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('staffReportModal')">Close</button>
+  </div>
+</div>
+
+<!-- TOP SELLING & SLOW-MOVING STOCK MODAL -->
+<div id="stockAnalyticsModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('stockAnalyticsModal')">
+  <div class="modal">
+    <h3 style="margin-bottom:8px;">🔥 Top Selling &amp; ❄️ Slow Stock</h3>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button type="button" class="tab-btn active" id="anTopBtn" style="flex:1;" onclick="switchAnalyticsTab('top')">🔥 Top 15 Selling</button>
+      <button type="button" class="tab-btn" id="anSlowBtn" style="flex:1;" onclick="switchAnalyticsTab('slow')">❄️ No-Order Items</button>
+    </div>
+    <div id="stockAnalyticsBody"></div>
+    <button class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('stockAnalyticsModal')">Close</button>
+  </div>
+</div>
+<div id="toastMsg" class="toast hidden"></div>
 <script>
 // --- PWA SERVICE WORKER & UNIVERSAL AUTO-LOGIN (CHROME + INSTALLED APP) ---
 function isInstalledApp() {
@@ -845,9 +921,58 @@ function bumpCatalogMeta(targetKey) {
 
 let appSettings = {
   shopName: "Raza Traders", whatsapp: "", adminPin: "7860",
-  catalogOn: true, strictSet: true, fieldBothMandatory: false, logo: "", adBanner: "", adBanners: [],
+  catalogOn: true, strictSet: true, fieldBothMandatory: false, billFooter: "", logo: "", adBanner: "", adBanners: [],
   minOrderAmt: 0, noticeText: "", noticeUpdatedAt: 0, adminDevices: [], salesmen: []
 };
+
+// --- SMART BACK BUTTON & DOUBLE-BACK TO EXIT ---
+const ALL_MODAL_IDS = ["zoomModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal"];
+let lastBackPressMs = 0;
+let photoZoomLevel = 1;
+
+function getTopOpenModalId() {
+  for (const id of ALL_MODAL_IDS) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains("hidden")) return id;
+  }
+  return null;
+}
+
+function pushBackGuard() {
+  try { history.pushState({ rtGuard: true }, ""); } catch (e) {}
+}
+
+function openTrackedModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (el.classList.contains("hidden")) {
+    el.classList.remove("hidden");
+    pushBackGuard();
+  }
+}
+
+function closeActiveModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("hidden");
+  if (id === "zoomModal") resetPhotoZoom();
+}
+
+pushBackGuard();
+window.addEventListener("popstate", () => {
+  const openId = getTopOpenModalId();
+  if (openId) {
+    closeActiveModal(openId);
+    return;
+  }
+  const now = Date.now();
+  if (now - lastBackPressMs < 2000) {
+    history.back();
+  } else {
+    lastBackPressMs = now;
+    showToast("Press Back again to exit");
+    pushBackGuard();
+  }
+});
 let selectedProdIds = new Set();
 function syncStickyCatTop() {
   const hdr = document.querySelector("header");
@@ -972,6 +1097,8 @@ function applySettingsUI() {
   document.getElementById("ctrlStrictSet").checked = appSettings.strictSet !== false;
   const fbm = document.getElementById("ctrlFieldBothMandatory");
   if (fbm) fbm.checked = appSettings.fieldBothMandatory === true;
+  const bf = document.getElementById("setBillFooter");
+  if (bf) bf.value = appSettings.billFooter || "";
   try {
     localStorage.setItem("rt_shop_name", appSettings.shopName || "Raza Traders");
     if (appSettings.logo) localStorage.setItem("rt_shop_logo", appSettings.logo);
@@ -1040,6 +1167,7 @@ async function loadSubCategories() {
   subCategories = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => !s.deleted);
   renderAdminFilterConfig(); renderProdFilterInputs(getCurrentProdFilters());
 }
+
 function sortProductsList() {
   products.sort((a, b) => (b._order || 0) - (a._order || 0));
 }
@@ -1324,7 +1452,9 @@ async function loginCustomerByMobile(mob, enteredPin, isAuto) {
     if (m) { unlockedCatIds.add(m.id); activeCategory = m; saveUnlockedCategories(); }
   }
   if (!activeCategory && categories.length) {
-    activeCategory = categories.find(c => unlockedCatIds.has(c.id) && !c.offSeason) || categories.find(c => !c.offSeason) || categories[0];
+    const savedCatId = localStorage.getItem("rt_last_cat_id");
+    const lastCat = savedCatId ? categories.find(c => c.id === savedCatId) : null;
+    activeCategory = lastCat || categories.find(c => unlockedCatIds.has(c.id) && !c.offSeason) || categories.find(c => !c.offSeason) || categories[0];
   }
 
   const ordMobInp = document.getElementById("custMobileOrder");
@@ -1420,7 +1550,7 @@ function dismissNoticeStrip() {
 
 function openNoticeModal() {
   dismissNoticeStrip();
-  document.getElementById("noticeModal").classList.remove("hidden");
+  openTrackedModal("noticeModal");
 }
 
 // --- MULTIPLE OFFER BANNERS SLIDER ---
@@ -1461,6 +1591,9 @@ function renderCatPills() {
 
 function selectActiveCat(id) {
   activeCategory = categories.find(c => c.id === id);
+  if (activeCategory) {
+    try { localStorage.setItem("rt_last_cat_id", activeCategory.id); } catch (e) {}
+  }
   activeFilters = {};
   newOnlyFilter = false;
   document.getElementById("newOnlyBtn").classList.remove("active");
@@ -1502,7 +1635,7 @@ function getCatFilterGroups(cat) {
 
 function openFilterModal() {
   renderCustomerFilterModal();
-  document.getElementById("filterModal").classList.remove("hidden");
+  openTrackedModal("filterModal");
 }
 
 function renderCustomerFilterModal() {
@@ -1673,7 +1806,9 @@ function openFieldCatalogView(subTitle) {
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
   activeFilters = {}; newOnlyFilter = false;
   unlockedCatIds = new Set(categories.map(c => c.id));
-  activeCategory = categories.find(c => !c.offSeason) || categories[0] || null;
+  const savedFieldCatId = localStorage.getItem("rt_last_cat_id");
+  const lastFieldCat = savedFieldCatId ? categories.find(c => c.id === savedFieldCatId) : null;
+  activeCategory = lastFieldCat || categories.find(c => !c.offSeason) || categories[0] || null;
   document.getElementById("hdrSub").innerText = subTitle;
   document.getElementById("appSplash").classList.add("hidden");
   document.getElementById("loginView").classList.add("hidden");
@@ -1907,12 +2042,17 @@ function renderCustomerProducts() {
     const subTagHtml = fVals.length ? `<div class="prod-subtags">${fVals.map(v => `<span class="prod-subtag">${escHtml(v)}</span>`).join("")}</div>` : "";
     const descHtml = p.description ? `<div class="prod-desc">${escHtml(p.description)}</div>` : "";
     if (!isUnlocked) return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body"><div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}</div><div class="rate-locked" onclick="unlockCurrentCat()">🔒 Rate Locked<br><small>Tap to unlock</small></div></div></div>`;
+    if (p.outOfStock) {
+      return `<div class="prod-card"><img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
+        <div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}</div>
+        <button class="oos-btn" disabled>Out of Stock</button>
+      </div></div>`;
+    }
     return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
       <div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}<div class="prod-price">₹${p.price} <span style="font-size:11px;font-weight:400;color:#666;">/ pc</span></div>
       <div class="prod-moq">${stepStrict ? '1 Set = ' : 'Min: '}${moq} pcs</div></div>
-      ${p.outOfStock ? `<button class="oos-btn" disabled>Out of Stock</button>` :
-        (qty === 0 ? `<button class="add-btn" onclick="stepQty('${p.id}', ${moq}, ${moq})">+ Add (${moq} pcs)</button>`
-        : `<div class="qty-row"><button class="qty-btn" onclick="stepQty('${p.id}', ${qty - step}, ${moq})">-</button><input type="number" class="qty-inp" value="${qty}" onchange="manualQty('${p.id}', this.value, ${moq})" /><button class="qty-btn" onclick="stepQty('${p.id}', ${qty + step}, ${moq})">+</button></div>`)
+      ${qty === 0 ? `<button class="add-btn" onclick="stepQty('${p.id}', ${moq}, ${moq})">+ Add (${moq} pcs)</button>`
+        : `<div class="qty-row"><button class="qty-btn" onclick="stepQty('${p.id}', ${qty - step}, ${moq})">-</button><input type="number" class="qty-inp" value="${qty}" onchange="manualQty('${p.id}', this.value, ${moq})" /><button class="qty-btn" onclick="stepQty('${p.id}', ${qty + step}, ${moq})">+</button></div>`
       }</div></div>`;
   }).join("");
 }
@@ -2033,28 +2173,46 @@ function onFieldCartRemarkChange(pid, val) {
   cartItemRemarks[pid] = val;
 }
 
-function openCartModal() {
+function renderCartModalItems() {
   const isField = isFieldOrderMode();
+  const stepStrict = appSettings.strictSet !== false;
   let html = "";
-  for (const id in cart) {
+  const ids = Object.keys(cart);
+  if (!ids.length) {
+    closeCartModal();
+    return;
+  }
+  for (const id of ids) {
     const p = products.find(x => x.id === id);
     if (!p) continue;
+    const qty = cart[id];
+    const moq = Number(p.moq) || 1;
+    const step = stepStrict ? moq : 1;
     const effRate = getEffectiveCartPrice(p);
     const remVal = cartItemRemarks[id] || "";
     const imgSrc = p.image || "https://via.placeholder.com/60?text=No+Img";
     const fVals = getProductFilterValues(p);
     const tagStr = fVals.length ? `<div style="font-size:10px;color:#4338ca;font-weight:600;margin-top:1px;">${escHtml(fVals.join(" • "))}</div>` : "";
+    const qtyCtrls = `<div class="cart-mini-qty">
+      <button type="button" class="cart-mini-btn" onclick="adjustCartModalQty('${id}', ${qty - step}, ${moq})">−</button>
+      <span style="font-size:12px;font-weight:700;min-width:44px;text-align:center;">${qty} pcs</span>
+      <button type="button" class="cart-mini-btn" onclick="adjustCartModalQty('${id}', ${qty + step}, ${moq})">+</button>
+    </div>`;
     if (isField) {
       html += `<div style="padding:7px 0;border-bottom:1px solid #e5e7eb;">
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:flex-start;gap:8px;">
           <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
           <div style="flex:1;min-width:0;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
-              <span style="font-weight:700;font-size:13px;">${escHtml(p.name)} <small style="color:#666;font-weight:500;">(${cart[id]} pcs)</small></span>
-              <strong id="cartItemSub_${id}" style="white-space:nowrap;">₹${cart[id] * effRate}</strong>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+              <span style="font-weight:700;font-size:13px;">${escHtml(p.name)}</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <strong id="cartItemSub_${id}" style="white-space:nowrap;">₹${qty * effRate}</strong>
+                <button type="button" class="cart-del-btn" onclick="removeItemFromCartModal('${id}')">X</button>
+              </div>
             </div>
             <div style="font-size:10px;color:#6b7280;">${escHtml(p.categoryName || '')}</div>
             ${tagStr}
+            ${qtyCtrls}
           </div>
         </div>
         <div class="field-item-edit">
@@ -2063,18 +2221,54 @@ function openCartModal() {
         </div>
       </div>`;
     } else {
-      html += `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6;">
+      html += `<div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #f3f4f6;">
         <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
         <div style="flex:1;min-width:0;">
-          <div style="font-weight:600;">${escHtml(p.name)} <small style="color:#666;">[${escHtml(p.categoryName)}]</small></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+            <span style="font-weight:600;">${escHtml(p.name)} <small style="color:#666;">[${escHtml(p.categoryName)}]</small></span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <strong>₹${qty * Number(p.price)}</strong>
+              <button type="button" class="cart-del-btn" onclick="removeItemFromCartModal('${id}')">X</button>
+            </div>
+          </div>
           ${tagStr}
-          <div style="font-size:11px;color:#555;">${cart[id]} pcs x ₹${p.price}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+            ${qtyCtrls}
+            <span style="font-size:11px;color:#555;">× ₹${p.price}</span>
+          </div>
         </div>
-        <strong>₹${cart[id]*Number(p.price)}</strong>
       </div>`;
     }
   }
   document.getElementById("cartItemsList").innerHTML = html;
+  refreshCartModalTotals();
+}
+
+function adjustCartModalQty(pid, nextQty, moq) {
+  if (nextQty < moq) {
+    removeItemFromCartModal(pid);
+    return;
+  }
+  cart[pid] = nextQty;
+  if (!isFieldOrderMode()) saveCustomerCart();
+  renderCustomerProducts();
+  updateCartBar();
+  renderCartModalItems();
+}
+
+function removeItemFromCartModal(pid) {
+  delete cart[pid];
+  delete cartRateOverrides[pid];
+  delete cartItemRemarks[pid];
+  if (!isFieldOrderMode()) saveCustomerCart();
+  renderCustomerProducts();
+  updateCartBar();
+  renderCartModalItems();
+  showToast("✓ Item removed");
+}
+
+function openCartModal() {
+  const isField = isFieldOrderMode();
   document.getElementById("voucherMsg").innerText = "";
   document.getElementById("custMarketBox").classList.toggle("hidden", !isField);
   const bothReq = appSettings.fieldBothMandatory === true;
@@ -2091,8 +2285,8 @@ function openCartModal() {
     ordMobInp.value = activeMobile;
     ordMobInp.readOnly = true;
   }
-  refreshCartModalTotals();
-  document.getElementById("cartModal").classList.remove("hidden");
+  renderCartModalItems();
+  openTrackedModal("cartModal");
 }
 
 function refreshCartModalTotals() {
@@ -2148,7 +2342,7 @@ async function openVoucherModal() {
     await ensureCustomerPastOrders();
   }
   renderVoucherOffersList();
-  document.getElementById("voucherViewModal").classList.remove("hidden");
+  openTrackedModal("voucherViewModal");
 }
 
 function renderVoucherOffersList() {
@@ -2194,7 +2388,7 @@ function closeCartModal() { document.getElementById("cartModal").classList.add("
 
 // --- CUSTOMER MY ORDERS & 1-TAP REPEAT ORDER ---
 async function openMyOrdersModal() {
-  document.getElementById("myOrdersModal").classList.remove("hidden");
+  openTrackedModal("myOrdersModal");
   await loadCustomerPastOrders(false);
 }
 
@@ -2358,7 +2552,6 @@ function getItemImg(it) {
   if (!p) p = products.find(x => x.name === it.name);
   return (p && p.image) ? p.image : "https://via.placeholder.com/60?text=No+Img";
 }
-
 // --- ADMIN ORDER STATUS, EDIT (QTY + RATE + DELETE ITEM) & PDF SHARE ---
 async function changeOrderStatus(idx, newStatus) {
   const o = orders[idx];
@@ -2427,27 +2620,102 @@ function openAdminOrderEdit(idx) {
   document.getElementById("aoAddSearch").value = "";
   renderAoAddDropdown();
   renderAdminOrderEditRows();
-  document.getElementById("adminOrdModal").classList.remove("hidden");
+  openTrackedModal("adminOrdModal");
 }
+
+function getPartyLastRate(ord, item) {
+  if (!ord) return null;
+  const mob = String(ord.mobile || "").trim();
+  const cName = String(ord.customerName || "").trim().toLowerCase();
+  for (const prev of orders) {
+    if (prev.id === ord.id) continue;
+    const sameParty = (mob.length === 10 && String(prev.mobile || "").trim() === mob) || (!mob && cName && String(prev.customerName || "").trim().toLowerCase() === cName);
+    if (!sameParty) continue;
+    const match = (prev.items || []).find(x => (item.prodId && x.prodId === item.prodId) || (x.name && item.name && x.name.toLowerCase() === item.name.toLowerCase()));
+    if (match && Number(match.price) > 0) return Number(match.price);
+  }
+  return null;
+}
+
+async function holdAdminOrderItem(i) {
+  const o = orders[editingOrderIdx];
+  if (!o) return;
+  syncAdminEditInputsToArray();
+  const it = editingOrderItems[i];
+  if (!it) return;
+  if (!confirm(`"${it.name}" (${it.qty} pcs) ko alag "⏳ Hold (Pending Maal)" mein save karein taaki baki items ka bill ban sake?`)) return;
+
+  const holdSub = (Number(it.qty) || 1) * (Number(it.price) || 0);
+  const holdOrdData = {
+    customerName: o.customerName || "Customer",
+    mobile: o.mobile || "",
+    market: o.market || "",
+    remark: `Hold from earlier order${o.remark ? ' | ' + o.remark : ''}`,
+    status: "Hold",
+    isHoldOrder: true,
+    items: [{ ...it, sub: holdSub, packed: false }],
+    totalPcs: Number(it.qty) || 1,
+    subtotal: holdSub,
+    discountAmt: 0,
+    discountPct: 0,
+    discountFlat: 0,
+    extraCharge: 0,
+    paidAmt: 0,
+    cartons: "",
+    transportName: "",
+    orderBy: o.orderBy || "",
+    totalAmt: holdSub,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  try {
+    const ref = await db.collection("orders").add(holdOrdData);
+    orders.unshift({ id: ref.id, ...holdOrdData, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } });
+    editingOrderIdx++;
+
+    if (editingOrderItems.length <= 1) {
+      await db.collection("orders").doc(o.id).delete();
+      orders.splice(editingOrderIdx, 1);
+      closeActiveModal("adminOrdModal");
+      renderAdminOrders();
+      showToast("✓ Item moved to ⏳ Hold!");
+      return;
+    }
+
+    editingOrderItems.splice(i, 1);
+    renderAdminOrderEditRows();
+    renderAdminOrders();
+    showToast(`✓ "${it.name}" saved in ⏳ Hold!`);
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+}
+
 function renderAdminOrderEditRows() {
+  const curOrd = orders[editingOrderIdx];
   document.getElementById("aoItemsBox").innerHTML = editingOrderItems.map((it, i) => {
     const imgSrc = getItemImg(it);
+    const lastR = getPartyLastRate(curOrd, it);
     return `<div style="padding:7px 0;border-bottom:1px solid #eee;font-size:12px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
         <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
         <div style="flex:1;min-width:0;">
           <div style="font-weight:600;word-break:break-word;">${escHtml(it.name)}</div>
           <div style="font-size:10px;color:#666;">${escHtml(it.category || '')}</div>
+          ${lastR !== null ? `<div style="font-size:10px;color:#0f766e;font-weight:700;">Last: ₹${lastR}</div>` : ''}
         </div>
-        <div style="width:58px;">
+        <div style="width:54px;">
           <label style="font-size:10px;">Qty</label>
           <input type="number" id="aoQty_${i}" min="1" value="${it.qty}" style="margin:0;padding:5px;text-align:center;" oninput="recalcAdminOrder()" />
         </div>
-        <div style="width:64px;">
+        <div style="width:60px;">
           <label style="font-size:10px;">Rate (₹)</label>
           <input type="number" id="aoRate_${i}" min="0" value="${it.price}" style="margin:0;padding:5px;text-align:center;" oninput="recalcAdminOrder()" />
         </div>
-        <button type="button" class="btn-sm" style="background:var(--d);padding:6px 8px;margin-top:14px;" onclick="deleteAdminOrderItem(${i})">X</button>
+        <div style="display:flex;flex-direction:column;gap:3px;margin-top:12px;">
+          <button type="button" class="btn-sm" style="background:#d97706;padding:4px 6px;font-size:10px;" title="Hold for Later" onclick="holdAdminOrderItem(${i})">⏳</button>
+          <button type="button" class="btn-sm" style="background:var(--d);padding:4px 6px;font-size:10px;" title="Delete Item" onclick="deleteAdminOrderItem(${i})">X</button>
+        </div>
       </div>
       <input type="text" id="aoRem_${i}" value="${escHtml(it.remark || '')}" placeholder="Item remark (optional)" style="margin:5px 0 0;padding:4px 7px;font-size:11px;background:#f9fafb;" />
     </div>`;
@@ -2533,77 +2801,276 @@ async function saveAdminOrder(sendWA) {
   await shareOrDownloadPDF(fullOrd, sendWA);
 }
 
-function buildPDFDoc(ord) {
-  const { jsPDF } = window.jspdf, doc = new jsPDF();
-  doc.setFontSize(16); doc.text("ESTIMATE / BILL", 105, 16, { align: "center" });
-  doc.setFontSize(11);
-  doc.text("Consignor: " + (appSettings.shopName || "Raza Traders"), 14, 28);
-  doc.text("Consignee: " + ord.customerName + " (" + ord.mobile + ")", 14, 35);
-  doc.text("Date: " + new Date().toLocaleDateString("en-IN"), 150, 28);
-  let topY = 40;
-  if (ord.remark) {
-    doc.setFontSize(10);
-    doc.text("Remark: " + String(ord.remark).slice(0, 80), 14, 42);
-    topY = 46;
+// --- MULTI-PAGE IMAGE BILL (JPG) GENERATOR WITH PAID/BALANCE & CUSTOM FOOTER ---
+function buildBillImageBlobs(ord) {
+  const items = ord.items || [];
+  const PER_PAGE = 14;
+  const totalPages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  const blobs = [];
+  const shopName = appSettings.shopName || "Raza Traders";
+  const footerNote = (appSettings.billFooter || "").trim();
+  const dtStr = ord.createdAt && ord.createdAt.toDate ? ord.createdAt.toDate().toLocaleDateString("en-IN") : new Date().toLocaleDateString("en-IN");
+
+  for (let p = 0; p < totalPages; p++) {
+    const pageItems = items.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
+    const isLast = (p === totalPages - 1);
+    const W = 900;
+    const headerH = ord.remark ? 225 : 195;
+    const rowH = 54;
+    const tableH = 44 + pageItems.length * rowH + 16;
+    const footerH = isLast ? (245 + (footerNote ? 42 : 0)) : 80;
+    const H = headerH + tableH + footerH;
+
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    // Top Blue Header Band
+    ctx.fillStyle = "#1a56db";
+    ctx.fillRect(0, 0, W, 92);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 32px sans-serif";
+    ctx.fillText(shopName, 32, 46);
+    ctx.font = "600 18px sans-serif";
+    ctx.fillStyle = "#dbeafe";
+    ctx.fillText("WHOLESALE ESTIMATE / BILL", 32, 74);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`Date: ${dtStr}`, W - 32, 44);
+    if (totalPages > 1) {
+      ctx.font = "600 16px sans-serif";
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText(`Page ${p + 1} of ${totalPages}`, W - 32, 74);
+    }
+    ctx.textAlign = "left";
+
+    // Party Info
+    let y = 130;
+    ctx.fillStyle = "#111827";
+    ctx.font = "bold 22px sans-serif";
+    const partyStr = `Party: ${ord.customerName || 'Customer'}${ord.mobile ? ' (' + ord.mobile + ')' : ''}${ord.market ? ' • ' + ord.market : ''}`;
+    ctx.fillText(partyStr.slice(0, 62), 32, y);
+    y += 30;
+    if (ord.remark) {
+      ctx.fillStyle = "#92400e";
+      ctx.font = "600 17px sans-serif";
+      ctx.fillText(`Note: ${String(ord.remark).slice(0, 74)}`, 32, y);
+      y += 28;
+    }
+
+    // Table Header
+    y = headerH;
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(28, y, W - 56, 42);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(28, y, W - 56, 42);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillText("#", 40, y + 27);
+    ctx.fillText("Item Name", 82, y + 27);
+    ctx.textAlign = "right";
+    ctx.fillText("Qty", 610, y + 27);
+    ctx.fillText("Rate", 725, y + 27);
+    ctx.fillText("Amount", W - 40, y + 27);
+    ctx.textAlign = "left";
+    y += 42;
+
+    // Rows
+    pageItems.forEach((it, idx) => {
+      const globalIdx = p * PER_PAGE + idx + 1;
+      if (idx % 2 === 1) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(28, y, W - 56, rowH);
+      }
+      ctx.fillStyle = "#111827";
+      ctx.font = "600 18px sans-serif";
+      ctx.fillText(String(globalIdx), 40, y + 26);
+      const title = `${it.name || ''}${it.category ? ' (' + it.category + ')' : ''}`.slice(0, 38);
+      ctx.fillText(title, 82, y + 24);
+      if (it.remark) {
+        ctx.fillStyle = "#b45309";
+        ctx.font = "500 14px sans-serif";
+        ctx.fillText(`Note: ${String(it.remark).slice(0, 44)}`, 82, y + 44);
+      }
+      ctx.fillStyle = "#111827";
+      ctx.font = "600 18px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(String(it.qty), 610, y + 28);
+      ctx.fillText(`₹${it.price}`, 725, y + 28);
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(`₹${it.sub || (it.qty * it.price)}`, W - 40, y + 28);
+      ctx.textAlign = "left";
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(28, y + rowH);
+      ctx.lineTo(W - 28, y + rowH);
+      ctx.stroke();
+      y += rowH;
+    });
+
+    if (!isLast) {
+      ctx.fillStyle = "#475569";
+      ctx.font = "italic 17px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`Continued on Page ${p + 2} →`, W - 36, y + 44);
+      ctx.textAlign = "left";
+    } else {
+      y += 26;
+      const sub = Number(ord.subtotal) || Number(ord.totalAmt) || 0;
+      const disc = Number(ord.discountAmt) || 0;
+      const extra = Number(ord.extraCharge) || 0;
+      const total = Number(ord.totalAmt) || 0;
+      const paid = Number(ord.paidAmt) || 0;
+      const baki = Math.max(0, total - paid);
+
+      // Left side: Pieces + Dispatch
+      ctx.fillStyle = "#1e293b";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(`Total Pieces: ${ord.totalPcs || 0} pcs`, 36, y + 10);
+      if (ord.cartons || ord.transportName) {
+        ctx.fillStyle = "#1e3a8a";
+        ctx.font = "600 17px sans-serif";
+        ctx.fillText(`Dispatch: ${ord.cartons ? ord.cartons + ' | ' : ''}${ord.transportName || ''}`, 36, y + 42);
+      }
+
+      // Right side: Totals Box
+      let ry = y + 8;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#334155";
+      ctx.font = "600 19px sans-serif";
+      ctx.fillText(`Subtotal: ₹${sub}`, W - 36, ry); ry += 28;
+      if (disc > 0) {
+        ctx.fillStyle = "#16a34a";
+        ctx.fillText(`Discount: -₹${disc}`, W - 36, ry); ry += 28;
+      }
+      if (extra > 0) {
+        ctx.fillStyle = "#b45309";
+        ctx.fillText(`Packing/Transport: +₹${extra}`, W - 36, ry); ry += 28;
+      }
+      ctx.fillStyle = "#1a56db";
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(`Grand Total: ₹${total}`, W - 36, ry + 6); ry += 38;
+
+      if (paid > 0) {
+        ctx.fillStyle = "#16a34a";
+        ctx.font = "bold 19px sans-serif";
+        ctx.fillText(`Paid (Jama): ₹${paid}`, W - 36, ry); ry += 26;
+      }
+      if (baki > 0) {
+        ctx.fillStyle = "#dc2626";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText(`Balance (Baki): ₹${baki}`, W - 36, ry); ry += 28;
+      } else if (paid >= total && total > 0) {
+        ctx.fillStyle = "#16a34a";
+        ctx.font = "bold 19px sans-serif";
+        ctx.fillText("Status: FULLY PAID", W - 36, ry); ry += 28;
+      }
+      ctx.textAlign = "left";
+
+      if (footerNote) {
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(0, H - 46, W, 46);
+        ctx.fillStyle = "#475569";
+        ctx.font = "600 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(footerNote.slice(0, 92), W / 2, H - 17);
+        ctx.textAlign = "left";
+      }
+    }
+
+    blobs.push(new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.92)));
   }
-  doc.line(14, topY, 196, topY);
-  doc.setFontSize(10);
-  doc.text("#", 14, topY + 7); doc.text("Item (Category)", 22, topY + 7); doc.text("Qty", 125, topY + 7); doc.text("Rate", 145, topY + 7); doc.text("Amount", 170, topY + 7);
-  doc.line(14, topY + 10, 196, topY + 10);
-  let y = topY + 17;
-  (ord.items || []).forEach((it, i) => {
-    if (y > 265) { doc.addPage(); y = 20; }
-    doc.text(String(i + 1), 14, y);
-    doc.text(`${it.name} (${it.category || ''})`.slice(0, 48), 22, y);
-    doc.text(String(it.qty), 125, y);
-    doc.text("Rs." + it.price, 145, y);
-    doc.text("Rs." + it.sub, 170, y);
-    y += 8;
-  });
-  doc.line(14, y, 196, y); y += 8;
-  const sub = ord.subtotal || ord.totalAmt, disc = ord.discountAmt || 0;
-  doc.setFontSize(11);
-  doc.text(`Total Pieces: ${ord.totalPcs}`, 14, y);
-  doc.text(`Subtotal: Rs.${sub}`, 140, y); y += 7;
-  if (disc > 0) {
-    const lbl = ord.voucherCode ? `Discount (${ord.voucherCode}):` : (ord.discountPct ? `Discount (${ord.discountPct}%):` : "Discount:");
-    doc.text(`${lbl} -Rs.${disc}`, 140, y); y += 7;
-  }
-  if (Number(ord.extraCharge) > 0) {
-    doc.text(`Packing/Transport: +Rs.${ord.extraCharge}`, 140, y); y += 7;
-  }
-  doc.setFontSize(13);
-  doc.text(`Grand Total: Rs.${ord.totalAmt}`, 140, y);
-  if (ord.cartons || ord.transportName) {
-    y += 8;
-    doc.setFontSize(10);
-    doc.text(`Dispatch: ${ord.cartons ? ord.cartons + ' | ' : ''}${ord.transportName || ''}`, 14, y);
-  }
-  return doc;
+  return Promise.all(blobs);
 }
 
 async function shareOrDownloadPDF(ord, isShare) {
-  const doc = buildPDFDoc(ord), fileName = `Estimate_${ord.mobile}.pdf`;
+  const blobs = await buildBillImageBlobs(ord);
+  const tag = (ord.mobile || ord.customerName || "Bill").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
+  const files = blobs.map((b, i) => new File([b], `Bill_${tag}${blobs.length > 1 ? '_P' + (i + 1) : ''}.jpg`, { type: "image/jpeg" }));
+
   if (isShare && navigator.canShare) {
     try {
-      const file = new File([doc.output("blob")], fileName, { type: "application/pdf" });
-      if (navigator.canShare({ files: [file] })) {
+      if (navigator.canShare({ files })) {
         await navigator.share({
-          files: [file], title: "Estimate Bill",
-          text: `Hello ${ord.customerName || 'Customer'}, your order with ${appSettings.shopName} is confirmed. Please find your Estimate PDF attached.`
+          files,
+          title: `Estimate Bill - ${ord.customerName || ''}`,
+          text: `Namaste ${ord.customerName || 'Ji'}, ${appSettings.shopName} se aapka bill (${files.length > 1 ? files.length + ' pages' : '1 page'}) attach hai.`
         });
         return;
       }
     } catch (e) { if (e.name === "AbortError") return; }
   }
-  doc.save(fileName);
+
+  files.forEach((f, idx) => {
+    setTimeout(() => {
+      const url = URL.createObjectURL(f);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, idx * 250);
+  });
+
   if (isShare) {
-    const n = String(ord.mobile).replace(/\D/g, ""), waNum = n.length === 10 ? "91" + n : n;
-    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${ord.customerName || 'Customer'}, your order with ${appSettings.shopName} is confirmed. Estimate PDF attached.`)}`, "_blank");
+    const n = String(ord.mobile || "").replace(/\D/g, "");
+    if (n.length >= 10) {
+      const waNum = n.length === 10 ? "91" + n : n;
+      window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(`Namaste ${ord.customerName || 'Ji'}, ${appSettings.shopName} se aapka bill download ho gaya hai.`)}`, "_blank");
+    } else {
+      showToast(`✓ ${files.length} bill image${files.length > 1 ? 's' : ''} downloaded!`);
+    }
+  } else {
+    showToast(`✓ ${files.length} bill image${files.length > 1 ? 's' : ''} downloaded!`);
   }
 }
 
-function zoomImage(src) { document.getElementById("zoomImg").src = src; document.getElementById("zoomModal").classList.remove("hidden"); }
+// --- UPGRADED PHOTO ZOOM (NO BACKGROUND ZOOM) ---
+function applyPhotoZoom() {
+  const img = document.getElementById("zoomImg");
+  if (!img) return;
+  if (photoZoomLevel <= 1) {
+    img.style.width = "";
+    img.style.maxWidth = "100%";
+    img.style.maxHeight = "100%";
+  } else {
+    img.style.maxWidth = "none";
+    img.style.maxHeight = "none";
+    img.style.width = Math.round(photoZoomLevel * 100) + "%";
+  }
+}
+function changePhotoZoom(delta) {
+  photoZoomLevel = Math.max(1, Math.min(3.5, Math.round((photoZoomLevel + delta) * 10) / 10));
+  applyPhotoZoom();
+}
+function resetPhotoZoom() {
+  photoZoomLevel = 1;
+  applyPhotoZoom();
+}
+function toggleDoubleTapZoom() {
+  photoZoomLevel = photoZoomLevel > 1 ? 1 : 2.2;
+  applyPhotoZoom();
+}
+function zoomImage(src) {
+  photoZoomLevel = 1;
+  const img = document.getElementById("zoomImg");
+  img.src = src;
+  applyPhotoZoom();
+  openTrackedModal("zoomModal");
+}
+function closeZoomModal() {
+  closeActiveModal("zoomModal");
+}
 
 function switchTab(tab) {
   ["prod","cat","ord","usr","off","set"].forEach(t => {
@@ -2826,6 +3293,25 @@ async function moveProductStep(id, dir) {
   saveCatalogSnapshotToCache();
 }
 
+async function quickEditProductRate(id) {
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  const inp = prompt(`"${p.name}"
+Current Sale Rate: ₹${p.price}
+Enter New Sale Rate (₹):`, String(p.price));
+  if (inp === null) return;
+  const newRate = Number(inp);
+  if (isNaN(newRate) || newRate <= 0) { alert("Enter valid Sale Rate."); return; }
+  const nowMs = Date.now();
+  await db.collection("products").doc(id).update({ price: newRate, updatedAtMs: nowMs });
+  p.price = newRate;
+  p.updatedAtMs = nowMs;
+  renderAdminProducts();
+  bumpCatalogMeta("lastProdUpdate");
+  saveCatalogSnapshotToCache();
+  showToast(`✓ Rate updated to ₹${newRate}!`);
+}
+
 async function toggleStock(id, curOos) {
   const nowMs = Date.now();
   await db.collection("products").doc(id).update({ outOfStock: !curOos, updatedAtMs: nowMs });
@@ -3040,6 +3526,7 @@ function renderAdminProducts() {
         <div style="display:flex;gap:4px;">
           <button class="btn-sm" style="background:#6366f1;" onclick="copyProduct('${p.id}')">Copy</button>
           <button class="btn-sm" style="background:${p.outOfStock ? 'var(--s)' : '#f59e0b'};" onclick="toggleStock('${p.id}', ${!!p.outOfStock})">${p.outOfStock ? 'In' : 'Out'}</button>
+          <button class="btn-sm" style="background:#0f766e;" onclick="quickEditProductRate('${p.id}')">₹</button>
           <button class="btn-sm" style="background:var(--p);" onclick="editProduct('${p.id}')">Edit</button>
           <button class="btn-sm" style="background:var(--d);" onclick="deleteProduct('${p.id}')">X</button>
         </div>
@@ -3377,28 +3864,80 @@ async function manualBlockCustomer() {
   document.getElementById("manualBlockNum").value = ""; await loadAdminRecords(false); showToast("✓ " + mob + " blocked!");
 }
 
+function getCustomerSortMs(c) {
+  const ls = c.lastSeen && c.lastSeen.toMillis ? c.lastSeen.toMillis() : 0;
+  const cr = c.createdAt && c.createdAt.toMillis ? c.createdAt.toMillis() : 0;
+  return Math.max(ls, cr);
+}
+
+function openPartyOrdersFromUser(mob) {
+  switchTab("ord");
+  const sEl = document.getElementById("adminOrdSearch");
+  if (sEl) sEl.value = mob;
+  const dEl = document.getElementById("adminOrdDateFilter");
+  if (dEl) dEl.value = "ALL";
+  setAdminOrdFilter("ALL");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openUserWaModal(mob, name) {
+  document.getElementById("uwaUserName").innerText = name || mob;
+  const n = String(mob || "").replace(/\D/g, "");
+  const waNum = n.length === 10 ? "91" + n : n;
+  const url = window.location.origin + window.location.pathname;
+  const catsHtml = categories.map(c => {
+    const msg = `Namaste ${name || 'Ji'},
+*${appSettings.shopName} - ${c.name} Catalog*
+Link: ${url}?pass=${encodeURIComponent(c.password || '')}
+Rate Password: *${c.password || ''}*`;
+    return `<button type="button" class="btn" style="background:#0f766e;text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}?text=${encodeURIComponent(msg)}','_blank');closeActiveModal('userWaModal');">🔑 ${escHtml(c.name)} (Pass: ${escHtml(c.password)})</button>`;
+  }).join("");
+  const normalBtn = `<button type="button" class="btn btn-s" style="text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}','_blank');closeActiveModal('userWaModal');">💬 Open Normal WhatsApp Chat</button>`;
+  document.getElementById("uwaCatBtns").innerHTML = catsHtml + normalBtn;
+  openTrackedModal("userWaModal");
+}
+
 function renderAdminCustomers() {
   const statsMap = {};
   orders.forEach(o => {
     const m = String(o.mobile || "");
     if (!m) return;
-    if (!statsMap[m]) statsMap[m] = { count: 0, spent: 0 };
+    if (!statsMap[m]) statsMap[m] = { count: 0, spent: 0, baki: 0 };
+    const amt = Number(o.totalAmt) || 0;
+    const paid = Number(o.paidAmt) || 0;
     statsMap[m].count++;
-    statsMap[m].spent += Number(o.totalAmt) || 0;
+    statsMap[m].spent += amt;
+    statsMap[m].baki += Math.max(0, amt - paid);
   });
 
-  document.getElementById("adminCustList").innerHTML = customers.length ? customers.map(c => {
-    const st = statsMap[c.mobile] || { count: 0, spent: 0 };
+  const q = ((document.getElementById("adminCustSearch") || {}).value || "").trim().toLowerCase();
+  const sorted = [...customers].sort((a, b) => getCustomerSortMs(b) - getCustomerSortMs(a));
+  const list = q ? sorted.filter(c => `${c.mobile || ''} ${c.name || ''}`.toLowerCase().includes(q)) : sorted;
+
+  document.getElementById("adminCustList").innerHTML = list.length ? list.map(c => {
+    const st = statsMap[c.mobile] || { count: 0, spent: 0, baki: 0 };
     const pinBadge = c.pin ? `<span class="badge badge-pur">PIN: ${escHtml(c.pin)}</span>` : `<span class="badge badge-org">No PIN</span>`;
+    const bakiBadge = st.baki > 0 ? `<span class="badge badge-red">Baki: ₹${st.baki}</span>` : "";
+    const tsMs = getCustomerSortMs(c);
+    const tsStr = tsMs ? new Date(tsMs).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "";
     return `
-    <div class="list-item"><div><div style="font-weight:700;font-size:13px;">${escHtml(c.mobile)} ${pinBadge} ${c.blocked ? '<span class="badge badge-red">BLOCKED</span>' : ''}</div>
-    <div style="font-size:11px;color:#555;">${escHtml(c.name || 'Customer')} • <strong>Orders: ${st.count} | Total: ₹${st.spent}</strong></div></div>
-    <div style="display:flex;gap:4px;">
-      <button class="btn-sm" style="background:var(--p);" onclick="resetCustomerPin('${c.mobile}')">PIN</button>
-      <button class="btn-sm" style="background:${c.blocked ? 'var(--s)' : 'var(--d)'};" onclick="toggleBlockCustomer('${c.mobile}', ${!c.blocked})">${c.blocked ? 'Unblock' : 'Block'}</button>
-      <button class="btn-sm" style="background:#6b7280;" onclick="deleteCustomer('${c.mobile}')">Del</button>
-    </div></div>`;
-  }).join("") : `<p style="color:var(--m);font-size:12px;">No registered users yet.</p>`;
+    <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:13px;">${escHtml(c.mobile)} ${pinBadge} ${bakiBadge} ${c.blocked ? '<span class="badge badge-red">BLOCKED</span>' : ''}</div>
+          <div style="font-size:11px;color:#555;margin-top:2px;">${escHtml(c.name || 'Customer')}${tsStr ? ' • ' + tsStr : ''}</div>
+          <div style="font-size:11px;color:var(--p);font-weight:700;margin-top:2px;cursor:pointer;text-decoration:underline;" onclick="openPartyOrdersFromUser('${escHtml(c.mobile)}')">Orders: ${st.count} | Total: ₹${st.spent} (Tap for Bills)</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+        <a href="tel:${escHtml(c.mobile)}" class="btn-sm" style="background:#0284c7;text-decoration:none;">📞 Call</a>
+        <button type="button" class="btn-sm" style="background:var(--s);" onclick="openUserWaModal('${escHtml(c.mobile)}','${escHtml(c.name || '')}')">💬 WA</button>
+        <button type="button" class="btn-sm" style="background:var(--p);" onclick="resetCustomerPin('${escHtml(c.mobile)}')">PIN</button>
+        <button type="button" class="btn-sm" style="background:${c.blocked ? 'var(--s)' : 'var(--d)'};" onclick="toggleBlockCustomer('${escHtml(c.mobile)}', ${!c.blocked})">${c.blocked ? 'Unblock' : 'Block'}</button>
+        <button type="button" class="btn-sm" style="background:#6b7280;" onclick="deleteCustomer('${escHtml(c.mobile)}')">Del</button>
+      </div>
+    </div>`;
+  }).join("") : `<p style="color:var(--m);font-size:12px;">No users found.</p>`;
 }
 
 async function deleteOrder(id) { if (confirm("Delete this order?")) { await db.collection("orders").doc(id).delete(); await loadAdminRecords(false); } }
@@ -3476,7 +4015,7 @@ function openPickingListModal() {
   const body = document.getElementById("pickingListBody");
   if (!activeOrds.length) {
     body.innerHTML = `<p style="color:var(--m);font-size:13px;text-align:center;padding:16px 0;">No New or Accepted orders to pack right now.</p>`;
-    document.getElementById("pickingListModal").classList.remove("hidden");
+    openTrackedModal("pickingListModal");
     return;
   }
   const agg = {};
@@ -3499,7 +4038,7 @@ function openPickingListModal() {
       </div>
     </div>`;
   }).join("");
-  document.getElementById("pickingListModal").classList.remove("hidden");
+  openTrackedModal("pickingListModal");
 }
 
 function updateOrdersDashboard() {
@@ -3509,6 +4048,7 @@ function updateOrdersDashboard() {
   let todaySale = 0, monthSale = 0, totalBaki = 0, estProfit = 0;
 
   orders.forEach(o => {
+    if (o.status === "Hold") return;
     const amt = Number(o.totalAmt) || 0;
     const paid = Number(o.paidAmt) || 0;
     totalBaki += Math.max(0, amt - paid);
@@ -3534,20 +4074,154 @@ function updateOrdersDashboard() {
   }
 }
 
+function openVasooliModal() {
+  const map = {};
+  let grandBaki = 0;
+  orders.forEach(o => {
+    const total = Number(o.totalAmt) || 0;
+    const paid = Number(o.paidAmt) || 0;
+    const baki = Math.max(0, total - paid);
+    if (baki <= 0 || o.status === "Hold") return;
+    const key = (o.mobile && o.mobile.length === 10) ? o.mobile : (o.customerName || "Unknown").toLowerCase();
+    if (!map[key]) map[key] = { name: o.customerName || "Customer", mobile: o.mobile || "", baki: 0, bills: 0 };
+    map[key].baki += baki;
+    map[key].bills++;
+    grandBaki += baki;
+  });
+  const list = Object.values(map).sort((a, b) => b.baki - a.baki);
+  document.getElementById("vasooliSummaryTxt").innerText = `Total Market Baki: ₹${grandBaki} (${list.length} Parties)`;
+  document.getElementById("vasooliListBody").innerHTML = list.length ? list.map(p => {
+    const n = String(p.mobile || "").replace(/\D/g, "");
+    const waMsg = `Namaste ${p.name},
+${appSettings.shopName} mein aapka kul baki payment ₹${p.baki} (${p.bills} bill) pending hai.
+Kripya jaldi clear kar dein. Dhanyawad!`;
+    return `<div class="list-item">
+      <div>
+        <div style="font-weight:700;font-size:13px;">${escHtml(p.name)} ${p.mobile ? `<small style="color:#666;">(${escHtml(p.mobile)})</small>` : ''}</div>
+        <div style="font-size:12px;color:var(--d);font-weight:700;">Baki: ₹${p.baki} <small style="color:#555;font-weight:500;">(${p.bills} bills)</small></div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;">📞</a>
+        <button type="button" class="btn-sm" style="background:#d97706;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}?text=${encodeURIComponent(waMsg)}','_blank')">💬</button>` : ''}
+      </div>
+    </div>`;
+  }).join("") : `<p style="color:var(--m);font-size:13px;text-align:center;padding:14px 0;">Koi baki payment pending nahi hai! 🎉</p>`;
+  openTrackedModal("vasooliModal");
+}
+
+function openStaffReportModal() {
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const curMonth = now.getMonth(), curYear = now.getFullYear();
+  const map = {};
+  orders.forEach(o => {
+    if (o.status === "Hold") return;
+    const who = (o.orderBy || "").trim() || "Direct Customer";
+    if (!map[who]) map[who] = { name: who, todayAmt: 0, todayCnt: 0, monthAmt: 0, monthCnt: 0, totalAmt: 0, totalCnt: 0 };
+    const amt = Number(o.totalAmt) || 0;
+    map[who].totalAmt += amt;
+    map[who].totalCnt++;
+    const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null;
+    if (d) {
+      if (d.toDateString() === todayStr) { map[who].todayAmt += amt; map[who].todayCnt++; }
+      if (d.getMonth() === curMonth && d.getFullYear() === curYear) { map[who].monthAmt += amt; map[who].monthCnt++; }
+    }
+  });
+  const list = Object.values(map).sort((a, b) => b.monthAmt - a.monthAmt);
+  document.getElementById("staffReportBody").innerHTML = list.length ? list.map(s => `
+    <div class="ord-card">
+      <div style="font-weight:800;font-size:14px;color:var(--p);margin-bottom:4px;">🧑‍💼 ${escHtml(s.name)}</div>
+      <div style="font-size:12px;color:#334155;">Today: <strong>₹${s.todayAmt}</strong> (${s.todayCnt} orders)</div>
+      <div style="font-size:12px;color:#0f766e;">This Month: <strong>₹${s.monthAmt}</strong> (${s.monthCnt} orders)</div>
+      <div style="font-size:11px;color:#64748b;">All Time: ₹${s.totalAmt} (${s.totalCnt} orders)</div>
+    </div>`).join("") : `<p style="color:var(--m);font-size:13px;">No orders yet.</p>`;
+  openTrackedModal("staffReportModal");
+}
+
+let activeAnalyticsTab = "top";
+function openStockAnalyticsModal() {
+  switchAnalyticsTab("top");
+  openTrackedModal("stockAnalyticsModal");
+}
+function switchAnalyticsTab(tab) {
+  activeAnalyticsTab = tab;
+  document.getElementById("anTopBtn").classList.toggle("active", tab === "top");
+  document.getElementById("anSlowBtn").classList.toggle("active", tab === "slow");
+  const body = document.getElementById("stockAnalyticsBody");
+  const soldMap = {};
+  const soldKeys = new Set();
+  orders.forEach(o => {
+    if (o.status === "Hold") return;
+    (o.items || []).forEach(it => {
+      const k = it.prodId || (it.name || "").toLowerCase();
+      if (!k) return;
+      soldKeys.add(k);
+      if (it.name) soldKeys.add(it.name.toLowerCase());
+      if (!soldMap[k]) soldMap[k] = { prodId: it.prodId, name: it.name, qty: 0, rev: 0 };
+      soldMap[k].qty += Number(it.qty) || 0;
+      soldMap[k].rev += Number(it.sub) || ((Number(it.qty) || 0) * (Number(it.price) || 0));
+    });
+  });
+
+  if (tab === "top") {
+    const topList = Object.values(soldMap).sort((a, b) => b.qty - a.qty).slice(0, 15);
+    body.innerHTML = topList.length ? topList.map((it, idx) => {
+      const imgSrc = getItemImg(it);
+      return `<div class="ord-item-row">
+        <strong style="width:20px;color:var(--p);">${idx + 1}.</strong>
+        <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
+        <div style="flex:1;">
+          <div style="font-weight:700;font-size:13px;">${escHtml(it.name)}</div>
+          <div style="font-size:11px;color:#0f766e;font-weight:700;">Sold: ${it.qty} pcs • Sale: ₹${it.rev}</div>
+        </div>
+      </div>`;
+    }).join("") : `<p style="color:var(--m);font-size:13px;text-align:center;padding:12px 0;">No sales data yet.</p>`;
+  } else {
+    const slowList = products.filter(p => !p.outOfStock && !soldKeys.has(p.id) && !soldKeys.has((p.name || "").toLowerCase()));
+    body.innerHTML = `<p style="font-size:11px;color:var(--m);margin-bottom:8px;">Active in-stock items with <strong>0 orders</strong> (${slowList.length} items):</p>` +
+      (slowList.length ? slowList.slice(0, 60).map(p => {
+        const imgSrc = p.image || "https://via.placeholder.com/60?text=No+Img";
+        return `<div class="ord-item-row">
+          <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
+          <div style="flex:1;">
+            <div style="font-weight:600;font-size:13px;">${escHtml(p.name)}</div>
+            <div style="font-size:11px;color:#555;">Sale: ₹${p.price} • <span class="badge">${escHtml(p.categoryName)}</span></div>
+          </div>
+        </div>`;
+      }).join("") : `<p style="color:var(--s);font-size:13px;text-align:center;padding:12px 0;">Sabhi active items bik rahe hain! 🎉</p>`);
+  }
+}
+
 function renderAdminOrders() {
   updateOrdersDashboard();
   const newCount = orders.filter(o => (o.status || "New") === "New").length;
+  const holdCount = orders.filter(o => o.status === "Hold").length;
   const ordTabBtn = document.getElementById("tabOrdBtn");
   if (ordTabBtn) ordTabBtn.innerText = newCount > 0 ? `Orders (${newCount} New)` : "Orders";
+  const holdPill = document.getElementById("ordHoldPill");
+  if (holdPill) holdPill.innerText = `⏳ Hold (${holdCount})`;
 
   const q = ((document.getElementById("adminOrdSearch") || {}).value || "").trim().toLowerCase();
+  const dateF = (document.getElementById("adminOrdDateFilter") || {}).value || "ALL";
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const curMonth = now.getMonth(), curYear = now.getFullYear();
+
   const filtered = orders.map((o, idx) => ({ o, idx })).filter(({ o }) => {
     const st = o.status || "New";
     const baki = Math.max(0, (Number(o.totalAmt) || 0) - (Number(o.paidAmt) || 0));
     if (adminOrdStatusFilter === "Unpaid") {
-      if (baki <= 0) return false;
+      if (baki <= 0 || st === "Hold") return false;
     } else if (adminOrdStatusFilter !== "ALL" && st !== adminOrdStatusFilter) {
       return false;
+    }
+    if (dateF !== "ALL") {
+      const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null;
+      if (!d) return false;
+      if (dateF === "TODAY" && d.toDateString() !== todayStr) return false;
+      if (dateF === "WEEK" && d.getTime() < weekAgoMs) return false;
+      if (dateF === "MONTH" && (d.getMonth() !== curMonth || d.getFullYear() !== curYear)) return false;
     }
     if (q) {
       const hay = `${o.customerName || ''} ${o.mobile || ''} ${o.market || ''} ${o.orderBy || ''}`.toLowerCase();
@@ -3582,10 +4256,10 @@ function renderAdminOrders() {
         <div>
           <strong>${escHtml(o.customerName)} (${o.mobile})</strong>
           ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''}
-          ${o.orderBy ? `<span class="badge badge-pur">By: ${escHtml(o.orderBy)}</span>` : ''}
+          ${o.orderBy ? `<span class="badge badge-pur">By: ${escHtml(o.orderBy)}</span>` : ''} ${st === "Hold" ? `<span class="badge badge-org">⏳ HOLD MAAL</span>` : ''}
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button class="btn-sm" style="background:var(--p);padding:3px 6px;" onclick="openAdminOrderEdit(${idx})">Edit/PDF</button>
+          <button class="btn-sm" style="background:var(--p);padding:3px 6px;" onclick="openAdminOrderEdit(${idx})">Edit/Bill</button>
           <button class="btn-sm" style="background:var(--d);padding:3px 6px;" onclick="deleteOrder('${o.id}')">X</button>
         </div>
       </div>
@@ -3605,10 +4279,11 @@ function renderAdminOrders() {
       <div style="margin-bottom:6px;">${itemsHtml}</div>
       <div style="font-weight:700;color:var(--p);margin-bottom:6px;">Final: ₹${total} (${o.totalPcs} pcs) ${o.discountAmt ? `<span style="color:var(--s);font-size:11px;">(Disc: -₹${o.discountAmt})</span>` : ''} ${Number(o.extraCharge) > 0 ? `<span style="color:#b45309;font-size:11px;">(+₹${o.extraCharge})</span>` : ''}</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
-        <button type="button" class="btn-sm" style="background:var(--s);padding:4px 8px;" onclick="shareOrDownloadPDF(orders[${idx}], true)">Send PDF</button>
+        <button type="button" class="btn-sm" style="background:var(--s);padding:4px 8px;" onclick="shareOrDownloadPDF(orders[${idx}], true)">🖼️ Send Bill</button>
+        ${String(o.mobile || '').replace(/\D/g, '').length >= 10 ? `<a href="tel:${String(o.mobile).replace(/\D/g, '')}" class="btn-sm" style="background:#0284c7;padding:4px 8px;text-decoration:none;">📞 Call</a>` : ''}
         <button type="button" class="btn-sm" style="background:#0f766e;padding:4px 8px;" onclick="updateOrderPayment(${idx})">💰 Pay (${paid > 0 ? '₹' + paid : 'Set'})</button>
         ${baki > 0 ? `<button type="button" class="btn-sm" style="background:#d97706;padding:4px 8px;" onclick="sendPaymentReminderWA(${idx})">💬 Reminder</button>` : ''}
-        <button type="button" class="btn-sm" style="background:#4f46e5;padding:4px 8px;" onclick="sendDispatchMsgWA(${idx})">🚚 Dispatch Msg</button>
+        <button type="button" class="btn-sm" style="background:#4f46e5;padding:4px 8px;" onclick="sendDispatchMsgWA(${idx})">🚚 Dispatch</button>
       </div>
     </div>`;
   }).join("") : `<p style="color:var(--m);font-size:12px;">No orders found.</p>`;
@@ -3623,7 +4298,8 @@ async function saveSettings() {
     minOrderAmt: Number(document.getElementById("setMinOrderAmt").value) || 0,
     catalogOn: document.getElementById("ctrlCatalogOn").checked,
     strictSet: document.getElementById("ctrlStrictSet").checked,
-    fieldBothMandatory: !!(document.getElementById("ctrlFieldBothMandatory") && document.getElementById("ctrlFieldBothMandatory").checked)
+    fieldBothMandatory: !!(document.getElementById("ctrlFieldBothMandatory") && document.getElementById("ctrlFieldBothMandatory").checked),
+    billFooter: (document.getElementById("setBillFooter") ? document.getElementById("setBillFooter").value.trim() : "")
   };
   if (upLogoImg) data.logo = upLogoImg;
   await db.collection("settings").doc("config").set(data, { merge: true });
