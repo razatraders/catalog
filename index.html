@@ -142,6 +142,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 .cart-mini-btn{width:24px;height:24px;border-radius:5px;border:none;background:var(--p);color:#fff;font-size:14px;font-weight:700;cursor:pointer;line-height:1}
 .cart-del-btn{background:var(--d);color:#fff;border:none;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:700;cursor:pointer}
 .ord-tools-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.sku-tag{font-size:10px;color:#64748b;font-weight:700;letter-spacing:.3px;margin:2px 0 3px}
+.sku-preview-pill{display:inline-block;background:#f1f5f9;border:1px dashed #64748b;color:#0f172a;font-size:12px;font-weight:800;padding:4px 10px;border-radius:6px;margin-bottom:8px;letter-spacing:.6px}
 </style>
 </head>
 <body>
@@ -285,9 +287,15 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         </div>
       </div>
       <img id="imgPreview" class="preview-thumb hidden" />
-      <div style="max-width:220px;">
-        <label class="compact-lbl">Category</label>
-        <select id="prodCat" class="compact-sel" onchange="onProdCatChange()"></select>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+        <div>
+          <label class="compact-lbl">Category</label>
+          <select id="prodCat" class="compact-sel" onchange="onProdCatChange()"></select>
+        </div>
+        <div>
+          <label class="compact-lbl">Party / Supplier (Optional)</label>
+          <select id="prodParty" class="compact-sel" onchange="updateProdSkuPreview()"></select>
+        </div>
       </div>
       <div id="prodDynamicFilters" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:4px;"></div>
       <label>Model / Item Name</label>
@@ -297,6 +305,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <div><label class="compact-lbl">Expense (₹)</label><input type="number" id="prodExpense" placeholder="0" oninput="calcSalePrice()" /></div>
         <div><label class="compact-lbl">Landing (₹)</label><input type="number" id="prodLanding" placeholder="Auto" readonly /></div>
       </div>
+      <div id="prodSkuPreview" class="sku-preview-pill hidden">SKU: —</div>
       <div class="num-grid-3">
         <div><label class="compact-lbl">Margin (%)</label><input type="number" id="prodMargin" value="30" placeholder="30" oninput="calcSalePrice()" /></div>
         <div><label class="compact-lbl">Sale Rate (₹)*</label><input type="number" id="prodPrice" placeholder="Auto" /></div>
@@ -312,7 +321,10 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <h3 id="adminProdCountTitle">All Products (0)</h3>
         <button type="button" id="adminOosFilterBtn" class="btn-sm" style="background:#6b7280;" onclick="toggleAdminOosFilter()">Out of Stock Only</button>
       </div>
-      <select id="adminFilterCat" class="compact-sel" onchange="renderAdminProducts()"></select>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+        <select id="adminFilterCat" class="compact-sel" onchange="renderAdminProducts()"></select>
+        <select id="adminFilterParty" class="compact-sel" onchange="renderAdminProducts()"></select>
+      </div>
       <input type="text" id="adminSearchProd" placeholder="Search model or item in list..." oninput="renderAdminProducts()" style="margin-bottom:8px;" />
       <div class="bulk-exp-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
@@ -326,6 +338,10 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
           <input type="number" id="bulkExpVal" placeholder="Exp ₹/pc" style="margin:0;width:88px;padding:6px;font-size:12px;font-weight:700;text-align:center;" />
           <button type="button" class="btn-sm" style="background:var(--s);padding:6px 8px;font-size:11px;flex:1;" onclick="applyBulkExpense(true)">Apply (Sale Rate बदलें)</button>
           <button type="button" class="btn-sm" style="background:#0f766e;padding:6px 8px;font-size:11px;flex:1;" onclick="applyBulkExpense(false)">Apply (Sale Rate वही रखें)</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px dashed #93c5fd;">
+          <select id="bulkPartySel" class="compact-sel" style="margin:0!important;flex:1;"></select>
+          <button type="button" class="btn-sm" style="background:#4338ca;padding:6px 10px;font-size:11px;white-space:nowrap;" onclick="applyBulkParty()">Set Party</button>
         </div>
       </div>
       <div id="adminProdList"></div>
@@ -495,6 +511,24 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       </div>
       <p style="font-size:11px;color:var(--m);margin-bottom:8px;">See which phones have Admin logged in. Tap Remove to remotely log out any other device.</p>
       <div id="adminDevicesList"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:6px;">🔐 Purchase Code (SKU) &amp; Party List</h3>
+      <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Formula: <strong>[Party No] + [Purchase Rate Code] + [Expense]</strong> (Ex: 9TSO7). Har purane aur naye item par apne aap <strong>SKU</strong> ban kar dikhega.</p>
+      <label>10-Character Secret Code for Digits (1 2 3 4 5 6 7 8 9 0)</label>
+      <input type="text" id="setBuyCodeMap" maxlength="10" placeholder="Ex: 1-9 & 0 ke liye 10 akshar/number" style="text-transform:uppercase;letter-spacing:2px;font-weight:700;" />
+      <label>Repeat Digit Character (Optional — Ex: X ya R, jaise 55 → 5X, 100 → 10X)</label>
+      <input type="text" id="setBuyRepeatChar" maxlength="1" placeholder="Ex: X (Optional)" style="text-transform:uppercase;font-weight:700;max-width:160px;" />
+      <button type="button" class="btn btn-s" style="margin-bottom:12px;" onclick="saveSkuCodeSettings()">Save Secret Code</button>
+      <hr style="margin:10px 0;border:none;border-top:1px solid #e5e7eb;" />
+      <label>Add Party / Supplier (Ex: Code "9", Name "Annu Bag")</label>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input type="text" id="newPartyCode" maxlength="6" placeholder="No. (9)" style="margin:0;width:82px;text-transform:uppercase;font-weight:700;" />
+        <input type="text" id="newPartyName" placeholder="Party Name (Ex: Annu Bag)" style="margin:0;flex:1;" />
+        <button type="button" class="btn-sm" style="background:var(--p);white-space:nowrap;padding:0 12px;" onclick="addPartySupplier()">+ Add</button>
+      </div>
+      <div id="adminPartiesList"></div>
     </div>
 
     <div class="card">
@@ -921,7 +955,7 @@ function bumpCatalogMeta(targetKey) {
 
 let appSettings = {
   shopName: "Raza Traders", whatsapp: "", adminPin: "7860",
-  catalogOn: true, strictSet: true, fieldBothMandatory: false, billFooter: "", logo: "", adBanner: "", adBanners: [],
+  catalogOn: true, strictSet: true, fieldBothMandatory: false, billFooter: "", buyCodeMap: "", buyRepeatChar: "", parties: [], logo: "", adBanner: "", adBanners: [],
   minOrderAmt: 0, noticeText: "", noticeUpdatedAt: 0, adminDevices: [], salesmen: []
 };
 
@@ -1005,6 +1039,9 @@ async function initApp() {
     }
     if (!Array.isArray(appSettings.salesmen)) {
       appSettings.salesmen = [];
+    }
+    if (!Array.isArray(appSettings.parties)) {
+      appSettings.parties = [];
     }
     applySettingsUI();
     updateOfflineOrdersBanner();
@@ -1108,9 +1145,15 @@ function applySettingsUI() {
     const sl = document.getElementById("splashLogoImg"); sl.src = appSettings.logo; sl.classList.remove("hidden");
     const lp = document.getElementById("logoPreview"); lp.src = appSettings.logo; lp.classList.remove("hidden");
   }
+  const bcm = document.getElementById("setBuyCodeMap");
+  if (bcm) bcm.value = appSettings.buyCodeMap || "";
+  const brc = document.getElementById("setBuyRepeatChar");
+  if (brc) brc.value = appSettings.buyRepeatChar || "";
   renderAdminBanners();
   renderAdminDevices();
   renderAdminSalesmen();
+  renderAdminParties();
+  populatePartyDropdowns();
 }
 
 function setAuthMode(mode) {
@@ -1258,6 +1301,9 @@ async function refreshAllAdminData() {
     }
     if (!Array.isArray(appSettings.salesmen)) {
       appSettings.salesmen = [];
+    }
+    if (!Array.isArray(appSettings.parties)) {
+      appSettings.parties = [];
     }
     applySettingsUI();
     updateOfflineOrdersBanner();
@@ -2041,15 +2087,17 @@ function renderCustomerProducts() {
     const newBadge = isProductNew(p) ? `<span class="new-ribbon">NEW</span>` : "";
     const subTagHtml = fVals.length ? `<div class="prod-subtags">${fVals.map(v => `<span class="prod-subtag">${escHtml(v)}</span>`).join("")}</div>` : "";
     const descHtml = p.description ? `<div class="prod-desc">${escHtml(p.description)}</div>` : "";
-    if (!isUnlocked) return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body"><div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}</div><div class="rate-locked" onclick="unlockCurrentCat()">🔒 Rate Locked<br><small>Tap to unlock</small></div></div></div>`;
+    const skuVal = getProductSku(p);
+    const skuHtml = skuVal ? `<div class="sku-tag">SKU: ${escHtml(skuVal)}</div>` : "";
+    if (!isUnlocked) return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body"><div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}</div><div class="rate-locked" onclick="unlockCurrentCat()">🔒 Rate Locked<br><small>Tap to unlock</small></div></div></div>`;
     if (p.outOfStock) {
       return `<div class="prod-card"><img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
-        <div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}</div>
+        <div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}</div>
         <button class="oos-btn" disabled>Out of Stock</button>
       </div></div>`;
     }
     return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
-      <div><div class="prod-title">${escHtml(p.name)}</div>${subTagHtml}${descHtml}<div class="prod-price">₹${p.price} <span style="font-size:11px;font-weight:400;color:#666;">/ pc</span></div>
+      <div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}<div class="prod-price">₹${p.price} <span style="font-size:11px;font-weight:400;color:#666;">/ pc</span></div>
       <div class="prod-moq">${stepStrict ? '1 Set = ' : 'Min: '}${moq} pcs</div></div>
       ${qty === 0 ? `<button class="add-btn" onclick="stepQty('${p.id}', ${moq}, ${moq})">+ Add (${moq} pcs)</button>`
         : `<div class="qty-row"><button class="qty-btn" onclick="stepQty('${p.id}', ${qty - step}, ${moq})">-</button><input type="number" class="qty-inp" value="${qty}" onchange="manualQty('${p.id}', this.value, ${moq})" /><button class="qty-btn" onclick="stepQty('${p.id}', ${qty + step}, ${moq})">+</button></div>`
@@ -2192,6 +2240,8 @@ function renderCartModalItems() {
     const remVal = cartItemRemarks[id] || "";
     const imgSrc = p.image || "https://via.placeholder.com/60?text=No+Img";
     const fVals = getProductFilterValues(p);
+    const skuVal = getProductSku(p);
+    const skuCartHtml = skuVal ? `<div class="sku-tag">SKU: ${escHtml(skuVal)}</div>` : "";
     const tagStr = fVals.length ? `<div style="font-size:10px;color:#4338ca;font-weight:600;margin-top:1px;">${escHtml(fVals.join(" • "))}</div>` : "";
     const qtyCtrls = `<div class="cart-mini-qty">
       <button type="button" class="cart-mini-btn" onclick="adjustCartModalQty('${id}', ${qty - step}, ${moq})">−</button>
@@ -2211,7 +2261,7 @@ function renderCartModalItems() {
               </div>
             </div>
             <div style="font-size:10px;color:#6b7280;">${escHtml(p.categoryName || '')}</div>
-            ${tagStr}
+            ${skuCartHtml}${tagStr}
             ${qtyCtrls}
           </div>
         </div>
@@ -2231,7 +2281,7 @@ function renderCartModalItems() {
               <button type="button" class="cart-del-btn" onclick="removeItemFromCartModal('${id}')">X</button>
             </div>
           </div>
-          ${tagStr}
+          ${skuCartHtml}${tagStr}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
             ${qtyCtrls}
             <span style="font-size:11px;color:#555;">× ₹${p.price}</span>
@@ -2569,6 +2619,173 @@ function getProductLandingCost(p) {
   if (buy > 0 || exp > 0) return Math.round((buy + exp) * 100) / 100;
   return Number(p.landingCost) || 0;
 }
+
+// --- SECRET PURCHASE CODE (SKU) GENERATOR: [Party No] + [Purchase Rate Code] + [Expense] ---
+function encodePurchaseRate(buyRate) {
+  const mapStr = String(appSettings.buyCodeMap || "").trim().toUpperCase();
+  const num = Math.round(Number(buyRate) || 0);
+  if (mapStr.length !== 10 || num <= 0) return "";
+  const rep = String(appSettings.buyRepeatChar || "").trim().toUpperCase();
+  const digits = String(num);
+  let out = "", prevDigit = "", usedRep = false;
+  for (let i = 0; i < digits.length; i++) {
+    const ch = digits[i];
+    if (ch < "0" || ch > "9") continue;
+    if (rep && ch === prevDigit && !usedRep) {
+      out += rep;
+      usedRep = true;
+    } else {
+      const idx = ch === "0" ? 9 : (Number(ch) - 1);
+      out += mapStr[idx];
+      usedRep = false;
+    }
+    prevDigit = ch;
+  }
+  return out;
+}
+
+function getProductSku(p) {
+  if (!p) return "";
+  const party = String(p.partyCode || "").trim().toUpperCase();
+  const rateCode = encodePurchaseRate(p.buyRate);
+  const expNum = Number(p.expense) || 0;
+  const expStr = expNum > 0 ? String(expNum) : "";
+  if (!rateCode && !party) return "";
+  return party + rateCode + expStr;
+}
+
+function getItemSku(it) {
+  if (!it) return "";
+  let p = it.prodId ? products.find(x => x.id === it.prodId) : null;
+  if (!p) p = products.find(x => x.name === it.name);
+  return getProductSku(p);
+}
+
+function updateProdSkuPreview() {
+  const el = document.getElementById("prodSkuPreview");
+  if (!el) return;
+  const partyCode = (document.getElementById("prodParty") || {}).value || "";
+  const buyRate = Number((document.getElementById("prodBuyRate") || {}).value) || 0;
+  const expense = Number((document.getElementById("prodExpense") || {}).value) || 0;
+  const sku = getProductSku({ partyCode, buyRate, expense });
+  if (sku) {
+    el.innerText = "SKU: " + sku;
+    el.classList.remove("hidden");
+  } else {
+    el.classList.add("hidden");
+  }
+}
+
+async function saveSkuCodeSettings() {
+  const codeMap = (document.getElementById("setBuyCodeMap").value || "").trim().toUpperCase();
+  const repChar = (document.getElementById("setBuyRepeatChar").value || "").trim().toUpperCase();
+  if (codeMap.length !== 10) {
+    alert("Secret Code exact 10 characters ka hona chahiye (digits 1,2,3,4,5,6,7,8,9,0 ke liye).");
+    return;
+  }
+  await db.collection("settings").doc("config").set({ buyCodeMap: codeMap, buyRepeatChar: repChar }, { merge: true });
+  appSettings.buyCodeMap = codeMap;
+  appSettings.buyRepeatChar = repChar;
+  renderAdminProducts();
+  updateProdSkuPreview();
+  showToast("✓ Secret SKU Code saved!");
+}
+
+async function addPartySupplier() {
+  const code = (document.getElementById("newPartyCode").value || "").trim().toUpperCase();
+  const name = (document.getElementById("newPartyName").value || "").trim();
+  if (!code || !name) { alert("Party Number/Code aur Party Name dono dalein."); return; }
+  const list = Array.isArray(appSettings.parties) ? [...appSettings.parties] : [];
+  if (list.some(x => String(x.code).toUpperCase() === code)) { alert("Ye Party Code pehle se saved hai."); return; }
+  list.push({ id: "pt_" + Date.now(), code, name });
+  await db.collection("settings").doc("config").set({ parties: list }, { merge: true });
+  appSettings.parties = list;
+  document.getElementById("newPartyCode").value = "";
+  document.getElementById("newPartyName").value = "";
+  renderAdminParties();
+  populatePartyDropdowns();
+  showToast(`✓ Party ${code} (${name}) added!`);
+}
+
+async function deletePartySupplier(id) {
+  if (!confirm("Remove this Party from list?")) return;
+  const list = (appSettings.parties || []).filter(x => x.id !== id);
+  await db.collection("settings").doc("config").set({ parties: list }, { merge: true });
+  appSettings.parties = list;
+  renderAdminParties();
+  populatePartyDropdowns();
+  showToast("✓ Party removed!");
+}
+
+function renderAdminParties() {
+  const el = document.getElementById("adminPartiesList");
+  if (!el) return;
+  const list = appSettings.parties || [];
+  el.innerHTML = list.length ? list.map(pt => `
+    <div class="list-item">
+      <div><span class="badge badge-pur">${escHtml(pt.code)}</span> <strong>${escHtml(pt.name)}</strong></div>
+      <button type="button" class="btn-sm" style="background:var(--d);" onclick="deletePartySupplier('${escHtml(pt.id)}')">Remove</button>
+    </div>`).join("") : `<p style="color:var(--m);font-size:12px;">No parties added yet.</p>`;
+}
+
+function populatePartyDropdowns() {
+  const list = appSettings.parties || [];
+  const pOpts = list.map(pt => `<option value="${escHtml(pt.code)}">${escHtml(pt.code)} - ${escHtml(pt.name)}</option>`).join("");
+  const prodParty = document.getElementById("prodParty");
+  if (prodParty) {
+    const cur = prodParty.value;
+    prodParty.innerHTML = `<option value="">None</option>` + pOpts;
+    if (cur) prodParty.value = cur;
+  }
+  const filParty = document.getElementById("adminFilterParty");
+  if (filParty) {
+    const cur = filParty.value;
+    filParty.innerHTML = `<option value="ALL">All Parties</option><option value="NONE">No Party Set</option>` + pOpts;
+    if (cur) filParty.value = cur;
+  }
+  const bulkParty = document.getElementById("bulkPartySel");
+  if (bulkParty) {
+    const cur = bulkParty.value;
+    bulkParty.innerHTML = `<option value="">Select Party (Bulk)...</option><option value="__CLEAR__">Clear Party</option>` + pOpts;
+    if (cur) bulkParty.value = cur;
+  }
+}
+
+async function applyBulkParty() {
+  if (!selectedProdIds.size) { alert("Pehle neeche list se kam se kam 1 product select (☑) karein."); return; }
+  const val = (document.getElementById("bulkPartySel") || {}).value || "";
+  if (!val) { alert("Pehle Party select karein."); return; }
+  const newCode = val === "__CLEAR__" ? "" : val;
+  const label = newCode ? `Party "${newCode}"` : "No Party (Clear)";
+  if (!confirm(`Selected ${selectedProdIds.size} items par ${label} set karein?`)) return;
+
+  const targetIds = Array.from(selectedProdIds);
+  const nowMs = Date.now();
+  let updatedCount = 0;
+  try {
+    for (let i = 0; i < targetIds.length; i += 400) {
+      const chunk = targetIds.slice(i, i + 400);
+      const batch = db.batch();
+      chunk.forEach(pid => {
+        const p = products.find(x => x.id === pid);
+        if (!p) return;
+        batch.update(db.collection("products").doc(pid), { partyCode: newCode, updatedAtMs: nowMs });
+        p.partyCode = newCode;
+        p.updatedAtMs = nowMs;
+        updatedCount++;
+      });
+      await batch.commit();
+    }
+    selectedProdIds.clear();
+    document.getElementById("bulkPartySel").value = "";
+    renderAdminProducts();
+    bumpCatalogMeta("lastProdUpdate");
+    saveCatalogSnapshotToCache();
+    showToast(`✓ ${updatedCount} items updated!`);
+  } catch (e) {
+    alert("Bulk Party Error: " + e.message);
+  }
+}
 function getItemBuyRate(it) {
   let p = it.prodId ? products.find(x => x.id === it.prodId) : null;
   if (!p) p = products.find(x => x.name === it.name);
@@ -2701,7 +2918,7 @@ function renderAdminOrderEditRows() {
         <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
         <div style="flex:1;min-width:0;">
           <div style="font-weight:600;word-break:break-word;">${escHtml(it.name)}</div>
-          <div style="font-size:10px;color:#666;">${escHtml(it.category || '')}</div>
+          <div style="font-size:10px;color:#666;">${escHtml(it.category || '')}${getItemSku(it) ? ` • <strong>SKU: ${escHtml(getItemSku(it))}</strong>` : ''}</div>
           ${lastR !== null ? `<div style="font-size:10px;color:#0f766e;font-weight:700;">Last: ₹${lastR}</div>` : ''}
         </div>
         <div style="width:54px;">
@@ -3095,6 +3312,7 @@ function calcSalePrice() {
     const m = isNaN(mar) ? 0 : mar;
     document.getElementById("prodPrice").value = Math.round(landing * (1 + m / 100));
   }
+  updateProdSkuPreview();
 }
 
 function compressFileToBase64(file, maxW, quality) {
@@ -3209,7 +3427,8 @@ async function saveProduct() {
   try {
     const catObj = categories.find(c => c.id === categoryId);
     const nowMs = Date.now();
-    const data = { name, description, categoryId, categoryName: catObj ? catObj.name : "", filters, subCategory, buyRate, expense, landingCost, marginPct, price, moq, updatedAtMs: nowMs, deleted: false };
+    const partyCode = (document.getElementById("prodParty") ? document.getElementById("prodParty").value : "");
+    const data = { name, description, categoryId, categoryName: catObj ? catObj.name : "", partyCode, filters, subCategory, buyRate, expense, landingCost, marginPct, price, moq, updatedAtMs: nowMs, deleted: false };
     if (upProdImg) data.image = upProdImg;
     if (editId) {
       await db.collection("products").doc(editId).update(data);
@@ -3335,6 +3554,8 @@ function fillProdFormFromObj(p, isEdit) {
     if (firstGrp) existingFilters[firstGrp] = p.subCategory;
   }
   renderProdFilterInputs(existingFilters);
+  const ppEl = document.getElementById("prodParty");
+  if (ppEl) ppEl.value = p.partyCode || "";
   document.getElementById("prodBuyRate").value = p.buyRate || "";
   document.getElementById("prodExpense").value = p.expense || "";
   const lcVal = getProductLandingCost(p);
@@ -3342,6 +3563,7 @@ function fillProdFormFromObj(p, isEdit) {
   document.getElementById("prodMargin").value = p.marginPct !== undefined ? p.marginPct : stickyMargin;
   document.getElementById("prodPrice").value = p.price;
   document.getElementById("prodMoq").value = p.moq || stickyMoq;
+  updateProdSkuPreview();
   if (isEdit) {
     upProdImg = p.image || "";
     if (upProdImg) { const pr = document.getElementById("imgPreview"); pr.src = upProdImg; pr.classList.remove("hidden"); }
@@ -3374,8 +3596,11 @@ function resetProdForm(clearAll) {
   document.getElementById("cancelEditBtn").classList.add("hidden");
   if (clearAll) {
     clearPhotoQueue();
+    const ppEl = document.getElementById("prodParty");
+    if (ppEl) ppEl.value = "";
     document.querySelectorAll(".prod-dyn-filter").forEach(sel => sel.value = "");
   }
+  updateProdSkuPreview();
 }
 
 async function deleteProduct(id) {
@@ -3403,8 +3628,11 @@ function toggleAdminOosFilter() {
 
 function getFilteredAdminProducts() {
   const f = document.getElementById("adminFilterCat").value || "ALL";
+  const pf = (document.getElementById("adminFilterParty") || {}).value || "ALL";
   const q = (document.getElementById("adminSearchProd").value || "").trim().toLowerCase();
   let list = f === "ALL" ? products : products.filter(p => p.categoryId === f);
+  if (pf === "NONE") list = list.filter(p => !p.partyCode);
+  else if (pf !== "ALL") list = list.filter(p => String(p.partyCode || "").toUpperCase() === pf.toUpperCase());
   if (adminOosOnly) list = list.filter(p => !!p.outOfStock);
   if (q) {
     list = list.filter(p => {
@@ -3504,6 +3732,7 @@ function renderAdminProducts() {
     const fBadges = fVals.map(v => `<span class="badge badge-pur">${escHtml(v)}</span>`).join(" ");
     const isSel = selectedProdIds.has(p.id);
     const lc = getProductLandingCost(p);
+    const skuVal = getProductSku(p);
     const costInfo = lc > 0 ? `(Land: ₹${lc}${Number(p.expense) > 0 ? ' [Buy ₹' + (Number(p.buyRate)||0) + '+Exp ₹' + p.expense + ']' : ''} +${p.marginPct || 0}%)` : '';
     return `
     <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;">
@@ -3512,7 +3741,7 @@ function renderAdminProducts() {
           <input type="checkbox" class="prod-sel-chk" ${isSel ? 'checked' : ''} onchange="toggleSelectProduct('${p.id}')" />
           <img src="${p.image || 'https://via.placeholder.com/60'}" />
           <div style="min-width:0;">
-            <div style="font-weight:600;font-size:13px;">${escHtml(p.name)} ${p.outOfStock ? '<span class="badge badge-red">OOS</span>' : ''} ${fBadges}</div>
+            <div style="font-weight:600;font-size:13px;">${escHtml(p.name)} ${skuVal ? `<span class="badge" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;">SKU: ${escHtml(skuVal)}</span>` : ''} ${p.outOfStock ? '<span class="badge badge-red">OOS</span>' : ''} ${fBadges}</div>
             <div style="font-size:11px;color:#555;">Sale: ₹${p.price} ${costInfo} | Set: ${p.moq} | <span class="badge">${escHtml(p.categoryName)}</span></div>
           </div>
         </div>
@@ -4245,7 +4474,7 @@ function renderAdminOrders() {
         <input type="checkbox" class="pack-chk" ${isP ? 'checked' : ''} onchange="toggleOrderItemPacked(${idx}, ${k})" />
         <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
         <div style="flex:1;" class="${isP ? 'packed-txt' : ''}">
-          <div style="font-weight:600;">${escHtml(i.name)}</div>
+          <div style="font-weight:600;">${escHtml(i.name)}${getItemSku(i) ? ` <span class="badge" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;">SKU: ${escHtml(getItemSku(i))}</span>` : ''}</div>
           <div style="color:#555;font-size:11px;">Qty: <strong>${i.qty} pcs</strong> × ₹${i.price} = ₹${i.sub || (i.qty * i.price)}</div>
           ${i.remark ? `<div style="color:#b45309;font-size:10px;font-weight:600;">Note: ${escHtml(i.remark)}</div>` : ''}
         </div>
