@@ -665,6 +665,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     </div>
   </div>
 </div>
+
 <!-- CART MODAL (CUSTOMER) -->
 <div id="cartModal" class="modal-bg hidden">
   <div class="modal">
@@ -1083,7 +1084,22 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <button type="button" class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('todayTasksModal')">Close</button>
   </div>
 </div>
+<!-- BILL / RECEIPT / POSTER PREVIEW MODAL (0-DELAY WHATSAPP SHARE & DOWNLOAD) -->
+<div id="billPreviewModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('billPreviewModal')">
+  <div class="modal" style="max-width:480px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 id="bpModalTitle">🖼️ Bill Image Ready</h3>
+      <button type="button" class="btn-sm" style="background:var(--d);padding:4px 9px;" onclick="closeActiveModal('billPreviewModal')">✕</button>
+    </div>
+    <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Bill image ready hai! Neeche button daba kar seedha <strong>WhatsApp Share</strong> ya <strong>Download</strong> karein.</p>
+    <div id="bpImagesWrap" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;background:#e5e7eb;padding:8px;border-radius:8px;margin-bottom:10px;"></div>
+    <button type="button" class="btn btn-s" id="bpShareBtn" onclick="triggerBillPreviewShare()">💬 Share on WhatsApp</button>
+    <button type="button" class="btn" id="bpDownloadBtn" style="margin-top:8px;" onclick="triggerBillPreviewDownload()">📥 Download Image</button>
+    <button type="button" class="btn btn-o" style="margin-top:8px;" onclick="closeActiveModal('billPreviewModal')">Close</button>
+  </div>
+</div>
 <div id="toastMsg" class="toast hidden"></div>
+
 <script>
 // --- PWA SERVICE WORKER & UNIVERSAL AUTO-LOGIN (CHROME + INSTALLED APP) ---
 function isInstalledApp() {
@@ -1291,7 +1307,7 @@ let appSettings = {
 };
 
 // --- SMART BACK BUTTON & DOUBLE-BACK TO EXIT ---
-const ALL_MODAL_IDS = ["zoomModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
+const ALL_MODAL_IDS = ["billPreviewModal","zoomModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
 let lastBackPressMs = 0;
 let photoZoomLevel = 1;
 
@@ -1791,6 +1807,7 @@ async function loadAdminRecords(forceFull) {
   if (custOk) renderAdminCustomers();
   if (ordOk || custOk) saveAdminSnapshotToCache();
 }
+
 // --- UNIVERSAL AUTO-SAVE UNLOCKED CATEGORIES & CART (CHROME + APP) ---
 function saveUnlockedCategories() {
   if (!activeMobile) return;
@@ -2476,6 +2493,7 @@ function getProductFilterValues(p) {
   }
   return vals;
 }
+
 function renderCustomerProducts() {
   if (!activeCategory) return;
   const offBox = document.getElementById("offSeasonBox");
@@ -3127,104 +3145,102 @@ async function sendCustomerOrder() {
   const num = appSettings.whatsapp.replace(/\D/g, ""), waNum = num.length === 10 ? "91" + num : num;
   window.location.href = `https://wa.me/${waNum}?text=${encodeURIComponent(plainMsg)}`;
 }
-function getItemImg(item) {
-  let prod = item.prodId ? products.find(p => p.id === item.prodId) : null;
-  if (!prod) prod = products.find(p => p.name === item.name && Number(p.price) === Number(item.price));
-  if (!prod) prod = products.find(p => p.name === item.name);
-  return (prod && prod.image) ? prod.image : "https://via.placeholder.com/60?text=No+Img";
+
+function getItemImg(it) {
+  let p = it.prodId ? products.find(x => x.id === it.prodId) : null;
+  if (!p) p = products.find(x => x.name === it.name && Number(x.price) === Number(it.price));
+  if (!p) p = products.find(x => x.name === it.name);
+  return (p && p.image) ? p.image : "https://via.placeholder.com/60?text=No+Img";
 }
 
-/* === ADMIN ORDER STATUS, SKU GENERATOR, SUPPLIER PARTIES & MULTI-FIRM === */
-async function changeOrderStatus(orderIndex, nextStatus) {
-  const ord = orders[orderIndex];
-  if (!ord) return;
-  if (nextStatus === "Cancelled" && !confirm("Mark this order as Cancelled? (It will be excluded from Sale & Profit)")) return;
-  const ts = Date.now();
-  await db.collection("orders").doc(ord.id).update({ status: nextStatus, updatedAtMs: ts });
-  orders[orderIndex].status = nextStatus;
-  orders[orderIndex].updatedAtMs = ts;
+// --- ADMIN ORDER STATUS, EDIT (QTY + RATE + DELETE ITEM) & PDF SHARE ---
+async function changeOrderStatus(idx, newStatus) {
+  const o = orders[idx];
+  if (!o) return;
+  if (newStatus === "Cancelled" && !confirm("Mark this order as Cancelled? (It will be excluded from Sale & Profit)")) return;
+  const nowMs = Date.now();
+  await db.collection("orders").doc(o.id).update({ status: newStatus, updatedAtMs: nowMs });
+  orders[idx].status = newStatus;
+  orders[idx].updatedAtMs = nowMs;
   saveAdminSnapshotToCache();
   renderAdminOrders();
-  showToast("✓ Order marked " + nextStatus);
+  showToast(`✓ Order marked ${newStatus}`);
 }
 
-function getProductLandingCost(prod) {
-  if (!prod) return 0;
-  const purchase = Number(prod.buyRate) || 0;
-  const exp = Number(prod.expense) || 0;
-  if (purchase > 0 || exp > 0) return Math.round((purchase + exp) * 100) / 100;
-  return Number(prod.landingCost) || 0;
+function getProductLandingCost(p) {
+  if (!p) return 0;
+  const buy = Number(p.buyRate) || 0;
+  const exp = Number(p.expense) || 0;
+  if (buy > 0 || exp > 0) return Math.round((buy + exp) * 100) / 100;
+  return Number(p.landingCost) || 0;
 }
 
-function encodePurchaseRate(rateVal) {
-  const cipher = String(appSettings.buyCodeMap || "").trim().toUpperCase();
-  const whole = Math.round(Number(rateVal) || 0);
-  if (cipher.length !== 10 || whole <= 0) return "";
-  const repSymbol = String(appSettings.buyRepeatChar || "").trim().toUpperCase();
-  const chars = String(whole);
-  let encoded = "", lastChar = "", repeatFlag = false;
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
+// --- SECRET PURCHASE CODE (SKU) GENERATOR: [Party No] + [Purchase Rate Code] + [Expense] ---
+function encodePurchaseRate(buyRate) {
+  const mapStr = String(appSettings.buyCodeMap || "").trim().toUpperCase();
+  const num = Math.round(Number(buyRate) || 0);
+  if (mapStr.length !== 10 || num <= 0) return "";
+  const rep = String(appSettings.buyRepeatChar || "").trim().toUpperCase();
+  const digits = String(num);
+  let out = "", prevDigit = "", usedRep = false;
+  for (let i = 0; i < digits.length; i++) {
+    const ch = digits[i];
     if (ch < "0" || ch > "9") continue;
-    if (repSymbol && ch === lastChar && !repeatFlag) {
-      encoded += repSymbol;
-      repeatFlag = true;
+    if (rep && ch === prevDigit && !usedRep) {
+      out += rep;
+      usedRep = true;
     } else {
-      const pos = ch === "0" ? 9 : Number(ch) - 1;
-      encoded += cipher[pos];
-      repeatFlag = false;
+      const idx = ch === "0" ? 9 : (Number(ch) - 1);
+      out += mapStr[idx];
+      usedRep = false;
     }
-    lastChar = ch;
+    prevDigit = ch;
   }
-  return encoded;
+  return out;
 }
 
-function getProductSku(prod) {
-  if (!prod) return "";
-  const pCode = String(prod.partyCode || "").trim().toUpperCase();
-  const rCode = encodePurchaseRate(prod.buyRate);
-  const expNum = Number(prod.expense) || 0;
-  const expPart = expNum > 0 ? String(expNum) : "";
-  if (!rCode && !pCode) return "";
-  return pCode + rCode + expPart;
+function getProductSku(p) {
+  if (!p) return "";
+  const party = String(p.partyCode || "").trim().toUpperCase();
+  const rateCode = encodePurchaseRate(p.buyRate);
+  const expNum = Number(p.expense) || 0;
+  const expStr = expNum > 0 ? String(expNum) : "";
+  if (!rateCode && !party) return "";
+  return party + rateCode + expStr;
 }
 
-function getItemSku(item) {
-  if (!item) return "";
-  let prod = item.prodId ? products.find(p => p.id === item.prodId) : null;
-  if (!prod) prod = products.find(p => p.name === item.name);
-  return getProductSku(prod);
+function getItemSku(it) {
+  if (!it) return "";
+  let p = it.prodId ? products.find(x => x.id === it.prodId) : null;
+  if (!p) p = products.find(x => x.name === it.name);
+  return getProductSku(p);
 }
 
 function updateProdSkuPreview() {
-  const pill = document.getElementById("prodSkuPreview");
-  if (!pill) return;
-  const pEl = document.getElementById("prodParty");
-  const bEl = document.getElementById("prodBuyRate");
-  const eEl = document.getElementById("prodExpense");
-  const code = getProductSku({
-    partyCode: pEl ? pEl.value : "",
-    buyRate: bEl ? (Number(bEl.value) || 0) : 0,
-    expense: eEl ? (Number(eEl.value) || 0) : 0
-  });
-  if (code) {
-    pill.innerText = "SKU: " + code;
-    pill.classList.remove("hidden");
+  const el = document.getElementById("prodSkuPreview");
+  if (!el) return;
+  const partyCode = (document.getElementById("prodParty") || {}).value || "";
+  const buyRate = Number((document.getElementById("prodBuyRate") || {}).value) || 0;
+  const expense = Number((document.getElementById("prodExpense") || {}).value) || 0;
+  const sku = getProductSku({ partyCode, buyRate, expense });
+  if (sku) {
+    el.innerText = "SKU: " + sku;
+    el.classList.remove("hidden");
   } else {
-    pill.classList.add("hidden");
+    el.classList.add("hidden");
   }
 }
 
 async function saveSkuCodeSettings() {
-  const cipher = (document.getElementById("setBuyCodeMap").value || "").trim().toUpperCase();
-  const repSymbol = (document.getElementById("setBuyRepeatChar").value || "").trim().toUpperCase();
-  if (cipher.length !== 10) {
+  const codeMap = (document.getElementById("setBuyCodeMap").value || "").trim().toUpperCase();
+  const repChar = (document.getElementById("setBuyRepeatChar").value || "").trim().toUpperCase();
+  if (codeMap.length !== 10) {
     alert("Secret Code exact 10 characters ka hona chahiye (digits 1,2,3,4,5,6,7,8,9,0 ke liye).");
     return;
   }
-  await db.collection("settings").doc("config").set({ buyCodeMap: cipher, buyRepeatChar: repSymbol }, { merge: true });
-  appSettings.buyCodeMap = cipher;
-  appSettings.buyRepeatChar = repSymbol;
+  await db.collection("settings").doc("config").set({ buyCodeMap: codeMap, buyRepeatChar: repChar }, { merge: true });
+  appSettings.buyCodeMap = codeMap;
+  appSettings.buyRepeatChar = repChar;
   renderAdminProducts();
   updateProdSkuPreview();
   showToast("✓ Secret SKU Code saved!");
@@ -3234,14 +3250,11 @@ async function addPartySupplier() {
   const code = (document.getElementById("newPartyCode").value || "").trim().toUpperCase();
   const name = (document.getElementById("newPartyName").value || "").trim();
   if (!code || !name) { alert("Party Number/Code aur Party Name dono dalein."); return; }
-  const current = Array.isArray(appSettings.parties) ? [...appSettings.parties] : [];
-  if (current.some(item => String(item.code).toUpperCase() === code)) {
-    alert("Ye Party Code pehle se saved hai.");
-    return;
-  }
-  current.push({ id: "pt_" + Date.now(), code, name });
-  await db.collection("settings").doc("config").set({ parties: current }, { merge: true });
-  appSettings.parties = current;
+  const list = Array.isArray(appSettings.parties) ? [...appSettings.parties] : [];
+  if (list.some(x => String(x.code).toUpperCase() === code)) { alert("Ye Party Code pehle se saved hai."); return; }
+  list.push({ id: "pt_" + Date.now(), code, name });
+  await db.collection("settings").doc("config").set({ parties: list }, { merge: true });
+  appSettings.parties = list;
   document.getElementById("newPartyCode").value = "";
   document.getElementById("newPartyName").value = "";
   renderAdminParties();
@@ -3249,21 +3262,21 @@ async function addPartySupplier() {
   showToast(`✓ Party ${code} (${name}) added!`);
 }
 
-async function deletePartySupplier(partyId) {
+async function deletePartySupplier(id) {
   if (!confirm("Remove this Party from list?")) return;
-  const remaining = (appSettings.parties || []).filter(item => item.id !== partyId);
-  await db.collection("settings").doc("config").set({ parties: remaining }, { merge: true });
-  appSettings.parties = remaining;
+  const list = (appSettings.parties || []).filter(x => x.id !== id);
+  await db.collection("settings").doc("config").set({ parties: list }, { merge: true });
+  appSettings.parties = list;
   renderAdminParties();
   populatePartyDropdowns();
   showToast("✓ Party removed!");
 }
 
 function renderAdminParties() {
-  const box = document.getElementById("adminPartiesList");
-  if (!box) return;
-  const arr = appSettings.parties || [];
-  box.innerHTML = arr.length ? arr.map(pt => `
+  const el = document.getElementById("adminPartiesList");
+  if (!el) return;
+  const list = appSettings.parties || [];
+  el.innerHTML = list.length ? list.map(pt => `
     <div class="list-item">
       <div><span class="badge badge-pur">${escHtml(pt.code)}</span> <strong>${escHtml(pt.name)}</strong></div>
       <button type="button" class="btn-sm" style="background:var(--d);" onclick="deletePartySupplier('${escHtml(pt.id)}')">Remove</button>
@@ -3271,42 +3284,50 @@ function renderAdminParties() {
 }
 
 function populatePartyDropdowns() {
-  const arr = appSettings.parties || [];
-  const optionsHtml = arr.map(pt => `<option value="${escHtml(pt.code)}">${escHtml(pt.code)} - ${escHtml(pt.name)}</option>`).join("");
-  const fillSelect = (id, prefixHtml) => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    const prevVal = sel.value;
-    sel.innerHTML = prefixHtml + optionsHtml;
-    if (prevVal) sel.value = prevVal;
-  };
-  fillSelect("prodParty", `<option value="">None</option>`);
-  fillSelect("adminFilterParty", `<option value="ALL">All Parties</option><option value="NONE">No Party Set</option>`);
-  fillSelect("bulkPartySel", `<option value="">Select Party (Bulk)...</option><option value="__CLEAR__">Clear Party</option>`);
+  const list = appSettings.parties || [];
+  const pOpts = list.map(pt => `<option value="${escHtml(pt.code)}">${escHtml(pt.code)} - ${escHtml(pt.name)}</option>`).join("");
+  const prodParty = document.getElementById("prodParty");
+  if (prodParty) {
+    const cur = prodParty.value;
+    prodParty.innerHTML = `<option value="">None</option>` + pOpts;
+    if (cur) prodParty.value = cur;
+  }
+  const filParty = document.getElementById("adminFilterParty");
+  if (filParty) {
+    const cur = filParty.value;
+    filParty.innerHTML = `<option value="ALL">All Parties</option><option value="NONE">No Party Set</option>` + pOpts;
+    if (cur) filParty.value = cur;
+  }
+  const bulkParty = document.getElementById("bulkPartySel");
+  if (bulkParty) {
+    const cur = bulkParty.value;
+    bulkParty.innerHTML = `<option value="">Select Party (Bulk)...</option><option value="__CLEAR__">Clear Party</option>` + pOpts;
+    if (cur) bulkParty.value = cur;
+  }
 }
 
 async function applyBulkParty() {
   if (!selectedProdIds.size) { alert("Pehle neeche list se kam se kam 1 product select (☑) karein."); return; }
-  const picked = (document.getElementById("bulkPartySel") || {}).value || "";
-  if (!picked) { alert("Pehle Party select karein."); return; }
-  const nextCode = picked === "__CLEAR__" ? "" : picked;
-  const label = nextCode ? `Party "${nextCode}"` : "No Party (Clear)";
+  const val = (document.getElementById("bulkPartySel") || {}).value || "";
+  if (!val) { alert("Pehle Party select karein."); return; }
+  const newCode = val === "__CLEAR__" ? "" : val;
+  const label = newCode ? `Party "${newCode}"` : "No Party (Clear)";
   if (!confirm(`Selected ${selectedProdIds.size} items par ${label} set karein?`)) return;
 
-  const idList = Array.from(selectedProdIds);
-  const ts = Date.now();
-  let changed = 0;
+  const targetIds = Array.from(selectedProdIds);
+  const nowMs = Date.now();
+  let updatedCount = 0;
   try {
-    for (let i = 0; i < idList.length; i += 400) {
-      const slice = idList.slice(i, i + 400);
+    for (let i = 0; i < targetIds.length; i += 400) {
+      const chunk = targetIds.slice(i, i + 400);
       const batch = db.batch();
-      slice.forEach(pid => {
-        const prod = products.find(p => p.id === pid);
-        if (!prod) return;
-        batch.update(db.collection("products").doc(pid), { partyCode: nextCode, updatedAtMs: ts });
-        prod.partyCode = nextCode;
-        prod.updatedAtMs = ts;
-        changed++;
+      chunk.forEach(pid => {
+        const p = products.find(x => x.id === pid);
+        if (!p) return;
+        batch.update(db.collection("products").doc(pid), { partyCode: newCode, updatedAtMs: nowMs });
+        p.partyCode = newCode;
+        p.updatedAtMs = nowMs;
+        updatedCount++;
       });
       await batch.commit();
     }
@@ -3315,66 +3336,59 @@ async function applyBulkParty() {
     renderAdminProducts();
     bumpCatalogMeta("lastProdUpdate");
     saveCatalogSnapshotToCache();
-    showToast(`✓ ${changed} items updated!`);
-  } catch (err) {
-    alert("Bulk Party Error: " + err.message);
+    showToast(`✓ ${updatedCount} items updated!`);
+  } catch (e) {
+    alert("Bulk Party Error: " + e.message);
   }
 }
 
-/* === MULTI-FIRM (GST / NON-GST) WITH BANK & UPI QR === */
+// --- MULTI-FIRM (GST / NON-GST) MANAGEMENT ---
 let tempFirmLogo = "", tempFirmSign = "";
-async function handleFirmImgUpload(evt, slot) {
-  const f = evt.target.files[0];
-  if (!f) return;
-  const dataUrl = await compressFileToBase64(f, 360, 0.7);
-  if (slot === "logo") tempFirmLogo = dataUrl;
-  else tempFirmSign = dataUrl;
-  showToast(slot === "logo" ? "✓ Firm Logo ready" : "✓ Sign/Stamp ready");
+async function handleFirmImgUpload(e, kind) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const b64 = await compressFileToBase64(file, 360, 0.7);
+  if (kind === "logo") tempFirmLogo = b64;
+  else tempFirmSign = b64;
+  showToast(kind === "logo" ? "✓ Firm Logo ready" : "✓ Sign/Stamp ready");
 }
 
 function resetFirmForm() {
-  tempFirmLogo = "";
-  tempFirmSign = "";
-  const fieldIds = [
-    "editFirmId","newFirmName","newFirmPrefix","newFirmAddress","newFirmGstin",
-    "newFirmMobile","newFirmBank","newFirmAcc","newFirmIfsc","newFirmUpi",
-    "newFirmLogoFile","newFirmSignFile"
-  ];
-  fieldIds.forEach(id => {
+  tempFirmLogo = ""; tempFirmSign = "";
+  ["editFirmId","newFirmName","newFirmPrefix","newFirmAddress","newFirmGstin","newFirmMobile","newFirmBank","newFirmAcc","newFirmIfsc","newFirmUpi","newFirmLogoFile","newFirmSignFile"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
-  const saveBtn = document.getElementById("saveFirmBtn");
-  if (saveBtn) saveBtn.innerText = "+ Save Firm";
-  const cancelBtn = document.getElementById("cancelFirmEditBtn");
-  if (cancelBtn) cancelBtn.classList.add("hidden");
+  const btn = document.getElementById("saveFirmBtn");
+  if (btn) btn.innerText = "+ Save Firm";
+  const cBtn = document.getElementById("cancelFirmEditBtn");
+  if (cBtn) cBtn.classList.add("hidden");
 }
 
-function editBillingFirm(firmId) {
-  const fm = (appSettings.firms || []).find(item => item.id === firmId);
-  if (!fm) return;
-  document.getElementById("editFirmId").value = fm.id;
-  document.getElementById("newFirmName").value = fm.name || "";
-  document.getElementById("newFirmPrefix").value = fm.prefix || "INV";
-  document.getElementById("newFirmAddress").value = fm.address || "";
-  document.getElementById("newFirmGstin").value = fm.gstin || "";
-  document.getElementById("newFirmMobile").value = fm.mobile || "";
-  document.getElementById("newFirmBank").value = fm.bankName || "";
-  document.getElementById("newFirmAcc").value = fm.accNo || "";
-  document.getElementById("newFirmIfsc").value = fm.ifsc || "";
-  document.getElementById("newFirmUpi").value = fm.upiId || "";
-  tempFirmLogo = fm.logo || "";
-  tempFirmSign = fm.sign || "";
+function editBillingFirm(id) {
+  const f = (appSettings.firms || []).find(x => x.id === id);
+  if (!f) return;
+  document.getElementById("editFirmId").value = f.id;
+  document.getElementById("newFirmName").value = f.name || "";
+  document.getElementById("newFirmPrefix").value = f.prefix || "INV";
+  document.getElementById("newFirmAddress").value = f.address || "";
+  document.getElementById("newFirmGstin").value = f.gstin || "";
+  document.getElementById("newFirmMobile").value = f.mobile || "";
+  document.getElementById("newFirmBank").value = f.bankName || "";
+  document.getElementById("newFirmAcc").value = f.accNo || "";
+  document.getElementById("newFirmIfsc").value = f.ifsc || "";
+  document.getElementById("newFirmUpi").value = f.upiId || "";
+  tempFirmLogo = f.logo || "";
+  tempFirmSign = f.sign || "";
   document.getElementById("saveFirmBtn").innerText = "Update Firm";
   document.getElementById("cancelFirmEditBtn").classList.remove("hidden");
-  showToast("Editing Firm: " + fm.name);
+  showToast("Editing Firm: " + f.name);
 }
 
 async function addBillingFirm() {
   const editId = (document.getElementById("editFirmId") || {}).value || "";
   const name = (document.getElementById("newFirmName").value || "").trim();
-  const rawPre = (document.getElementById("newFirmPrefix").value || "INV").trim().toUpperCase();
-  const prefix = rawPre.replace(/[^A-Z0-9]/g, "") || "INV";
+  const prefix = ((document.getElementById("newFirmPrefix").value || "INV").trim().toUpperCase()).replace(/[^A-Z0-9]/g, "") || "INV";
   const address = (document.getElementById("newFirmAddress").value || "").trim();
   const gstin = (document.getElementById("newFirmGstin").value || "").trim().toUpperCase();
   const mobile = (document.getElementById("newFirmMobile").value || "").trim();
@@ -3383,184 +3397,153 @@ async function addBillingFirm() {
   const ifsc = (document.getElementById("newFirmIfsc").value || "").trim().toUpperCase();
   const upiId = (document.getElementById("newFirmUpi").value || "").trim();
   if (!name) { alert("Firm Name is required."); return; }
-
-  const arr = Array.isArray(appSettings.firms) ? [...appSettings.firms] : [];
+  const list = Array.isArray(appSettings.firms) ? [...appSettings.firms] : [];
   if (editId) {
-    const pos = arr.findIndex(item => item.id === editId);
-    if (pos !== -1) {
-      arr[pos] = {
-        ...arr[pos], name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId,
-        logo: tempFirmLogo || arr[pos].logo || "",
-        sign: tempFirmSign || arr[pos].sign || ""
-      };
+    const idx = list.findIndex(x => x.id === editId);
+    if (idx !== -1) {
+      list[idx] = { ...list[idx], name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, logo: tempFirmLogo || list[idx].logo || "", sign: tempFirmSign || list[idx].sign || "" };
     }
   } else {
-    arr.push({
-      id: "fm_" + Date.now(), name, prefix, address, gstin, mobile,
-      bankName, accNo, ifsc, upiId, logo: tempFirmLogo, sign: tempFirmSign, nextInvNo: 1
-    });
+    list.push({ id: "fm_" + Date.now(), name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, logo: tempFirmLogo, sign: tempFirmSign, nextInvNo: 1 });
   }
-  await db.collection("settings").doc("config").set({ firms: arr }, { merge: true });
-  appSettings.firms = arr;
+  await db.collection("settings").doc("config").set({ firms: list }, { merge: true });
+  appSettings.firms = list;
   resetFirmForm();
   renderAdminFirms();
   populateFirmDropdowns();
   showToast(editId ? `✓ Firm "${name}" updated!` : `✓ Firm "${name}" saved!`);
 }
 
-async function deleteBillingFirm(firmId) {
+async function deleteBillingFirm(id) {
   if (!confirm("Remove this Billing Firm?")) return;
-  const remaining = (appSettings.firms || []).filter(item => item.id !== firmId);
-  await db.collection("settings").doc("config").set({ firms: remaining }, { merge: true });
-  appSettings.firms = remaining;
+  const list = (appSettings.firms || []).filter(f => f.id !== id);
+  await db.collection("settings").doc("config").set({ firms: list }, { merge: true });
+  appSettings.firms = list;
   renderAdminFirms();
   populateFirmDropdowns();
   showToast("✓ Firm removed!");
 }
 
 function renderAdminFirms() {
-  const box = document.getElementById("adminFirmsList");
-  if (!box) return;
-  const arr = appSettings.firms || [];
-  box.innerHTML = arr.length ? arr.map(fm => `
+  const el = document.getElementById("adminFirmsList");
+  if (!el) return;
+  const list = appSettings.firms || [];
+  el.innerHTML = list.length ? list.map(f => `
     <div class="list-item">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-        ${fm.logo ? `<img src="${fm.logo}" style="width:36px;height:36px;object-fit:contain;background:#000;border-radius:6px;" />` : ''}
+        ${f.logo ? `<img src="${f.logo}" style="width:36px;height:36px;object-fit:contain;background:#000;border-radius:6px;" />` : ''}
         <div style="min-width:0;">
-          <div style="font-weight:700;font-size:13px;">${escHtml(fm.name)} <span class="badge">${escHtml(fm.prefix)}-${String(fm.nextInvNo || 1).padStart(3, '0')}</span></div>
-          <div style="font-size:10px;color:#555;">${fm.gstin ? 'GSTIN: ' + escHtml(fm.gstin) + ' • ' : ''}${fm.upiId ? 'UPI: ' + escHtml(fm.upiId) + ' • ' : ''}${escHtml(fm.address || '')}</div>
+          <div style="font-weight:700;font-size:13px;">${escHtml(f.name)} <span class="badge">${escHtml(f.prefix)}-${String(f.nextInvNo || 1).padStart(3,'0')}</span></div>
+          <div style="font-size:10px;color:#555;">${f.gstin ? 'GSTIN: ' + escHtml(f.gstin) + ' • ' : ''}${f.upiId ? 'UPI: ' + escHtml(f.upiId) + ' • ' : ''}${escHtml(f.address || '')}</div>
         </div>
       </div>
       <div style="display:flex;gap:4px;">
-        <button type="button" class="btn-sm" style="background:var(--p);" onclick="editBillingFirm('${escHtml(fm.id)}')">Edit</button>
-        <button type="button" class="btn-sm" style="background:var(--d);" onclick="deleteBillingFirm('${escHtml(fm.id)}')">Del</button>
+        <button type="button" class="btn-sm" style="background:var(--p);" onclick="editBillingFirm('${escHtml(f.id)}')">Edit</button>
+        <button type="button" class="btn-sm" style="background:var(--d);" onclick="deleteBillingFirm('${escHtml(f.id)}')">Del</button>
       </div>
     </div>`).join("") : `<p style="color:var(--m);font-size:12px;">No extra firms added (Default: ${escHtml(appSettings.shopName)}).</p>`;
 }
 
 function populateFirmDropdowns() {
-  const arr = appSettings.firms || [];
+  const list = appSettings.firms || [];
+  const opts = `<option value="">Default (${escHtml(appSettings.shopName)})</option>` + list.map(f => `<option value="${escHtml(f.id)}">${escHtml(f.name)}${f.gstin ? ' (GST)' : ''}</option>`).join("");
   const aoFirm = document.getElementById("aoFirmId");
-  if (aoFirm) {
-    const prev = aoFirm.value;
-    aoFirm.innerHTML = `<option value="">Default (${escHtml(appSettings.shopName)})</option>` + arr.map(fm => `<option value="${escHtml(fm.id)}">${escHtml(fm.name)}${fm.gstin ? ' (GST)' : ''}</option>`).join("");
-    if (prev) aoFirm.value = prev;
-  }
-  const filFirm = document.getElementById("adminOrdFirmFilter");
-  if (filFirm) {
-    const prev = filFirm.value;
-    filFirm.innerHTML = `<option value="ALL">All Firms</option>` + arr.map(fm => `<option value="${escHtml(fm.id)}">${escHtml(fm.name)}</option>`).join("");
-    if (prev) filFirm.value = prev;
-  }
+  if (aoFirm) { const cur = aoFirm.value; aoFirm.innerHTML = opts; if (cur) aoFirm.value = cur; }
+  const ordFirm = document.getElementById("adminOrdFirmFilter");
+  if (ordFirm) { const cur = ordFirm.value; ordFirm.innerHTML = `<option value="ALL">All Firms</option>` + list.map(f => `<option value="${escHtml(f.id)}">${escHtml(f.name)}</option>`).join(""); if (cur) ordFirm.value = cur; }
 }
 
-function getFirmById(firmId) {
-  const found = (appSettings.firms || []).find(item => item.id === firmId);
-  if (found) return found;
-  return {
-    id: "", name: appSettings.shopName || "Raza Traders", prefix: "RT",
-    address: "", gstin: "", mobile: appSettings.whatsapp || "",
-    bankName: "", accNo: "", ifsc: "", upiId: "",
-    logo: appSettings.logo || "", sign: "", nextInvNo: 1
-  };
+function getFirmById(fid) {
+  const f = (appSettings.firms || []).find(x => x.id === fid);
+  if (f) return f;
+  return { id: "", name: appSettings.shopName || "Raza Traders", prefix: "RT", address: "", gstin: "", mobile: appSettings.whatsapp || "", logo: appSettings.logo || "", sign: "", nextInvNo: 1 };
 }
 
-function numberToIndianWords(val) {
-  let rem = Math.round(Number(val) || 0);
-  if (rem <= 0) return "Rupees Zero Only";
-  const under20 = {
-    1:"One", 2:"Two", 3:"Three", 4:"Four", 5:"Five", 6:"Six", 7:"Seven", 8:"Eight", 9:"Nine",
-    10:"Ten", 11:"Eleven", 12:"Twelve", 13:"Thirteen", 14:"Fourteen", 15:"Fifteen",
-    16:"Sixteen", 17:"Seventeen", 18:"Eighteen", 19:"Nineteen"
-  };
-  const tensMap = { 2:"Twenty", 3:"Thirty", 4:"Forty", 5:"Fifty", 6:"Sixty", 7:"Seventy", 8:"Eighty", 9:"Ninety" };
-  const sayTwo = n => n < 20 ? (under20[n] || "") : (tensMap[Math.floor(n / 10)] + (n % 10 ? " " + under20[n % 10] : ""));
-  const sayThree = n => (n >= 100 ? under20[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " : "") : "") + sayTwo(n % 100);
-  const chunks = [];
-  [[10000000,"Crore"], [100000,"Lakh"], [1000,"Thousand"]].forEach(([unit, title]) => {
-    if (rem >= unit) {
-      chunks.push(sayTwo(Math.floor(rem / unit)) + " " + title);
-      rem %= unit;
-    }
-  });
-  if (rem > 0) chunks.push(sayThree(rem));
-  return "Rupees " + chunks.join(" ").trim() + " Only";
+function numberToIndianWords(num) {
+  num = Math.round(Number(num) || 0);
+  if (num === 0) return "Rupees Zero Only";
+  const a = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const b = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  const two = n => n < 20 ? a[n] : b[Math.floor(n / 10)] + (n % 10 ? " " + a[n % 10] : "");
+  const three = n => (n >= 100 ? a[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " : "") : "") + two(n % 100);
+  let out = "";
+  const cr = Math.floor(num / 10000000); num %= 10000000;
+  const lk = Math.floor(num / 100000); num %= 100000;
+  const th = Math.floor(num / 1000); num %= 1000;
+  if (cr) out += two(cr) + " Crore ";
+  if (lk) out += two(lk) + " Lakh ";
+  if (th) out += two(th) + " Thousand ";
+  if (num) out += three(num);
+  return "Rupees " + out.trim() + " Only";
 }
 
 async function createDirectAdminBill() {
-  const ts = Date.now();
-  const draft = {
+  const newOrd = {
     customerName: "Walk-in Party", mobile: "", market: "", remark: "", partyGstin: "",
-    status: "New", billType: "NONGST", firmId: "", invoiceNo: "", gstPct: 5, gstMode: "EXCL",
-    gstTaxType: "CGST", ewayBillNo: "", items: [], totalPcs: 0, subtotal: 0, discountPct: 0,
-    discountFlat: 0, discountAmt: 0, extraCharge: 0, taxableAmt: 0, gstAmt: 0, roundOff: 0,
-    paidAmt: 0, returnAmt: 0, payments: [], dueDate: "", cartons: "", transportName: "",
-    orderBy: "Owner (Direct)", totalAmt: 0, updatedAtMs: ts,
+    status: "New", billType: "NONGST", firmId: "", invoiceNo: "", gstPct: 5, gstMode: "EXCL", gstTaxType: "CGST",
+    items: [], totalPcs: 0, subtotal: 0, discountPct: 0, discountFlat: 0, discountAmt: 0,
+    extraCharge: 0, taxableAmt: 0, gstAmt: 0, roundOff: 0, paidAmt: 0, payments: [], dueDate: "",
+    cartons: "", transportName: "", orderBy: "Owner (Direct)", totalAmt: 0,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
   try {
-    const docRef = await db.collection("orders").add(draft);
-    orders.unshift({ id: docRef.id, ...draft, _createdMs: ts, createdAt: { toDate: () => new Date(ts), toMillis: () => ts } });
+    const ref = await db.collection("orders").add(newOrd);
+    orders.unshift({ id: ref.id, ...newOrd, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } });
     document.getElementById("totalOrdCount").innerText = orders.length;
-    saveAdminSnapshotToCache();
     renderAdminOrders();
     openAdminOrderEdit(0);
     showToast("✓ New Direct Bill opened!");
-  } catch (err) {
-    alert("Error creating bill: " + err.message);
+  } catch (e) {
+    alert("Error creating bill: " + e.message);
   }
 }
 
 function openReorderModal() {
-  const oosItems = products.filter(p => !!p.outOfStock);
+  const oos = products.filter(p => !!p.outOfStock);
   const body = document.getElementById("reorderListBody");
-  if (!oosItems.length) {
+  if (!oos.length) {
     body.innerHTML = `<p style="color:var(--s);font-size:13px;text-align:center;padding:16px 0;">Koi bhi item Out of Stock nahi hai! 🎉</p>`;
     openTrackedModal("reorderModal");
     return;
   }
-  const grouped = {};
-  oosItems.forEach(prod => {
-    const pCode = String(prod.partyCode || "").trim().toUpperCase();
-    const pInfo = (appSettings.parties || []).find(item => String(item.code).toUpperCase() === pCode);
-    const title = pCode ? `Party ${pCode}${pInfo ? ' — ' + pInfo.name : ''}` : "No Party Set";
-    if (!grouped[title]) grouped[title] = [];
-    grouped[title].push(prod);
+  const groups = {};
+  oos.forEach(p => {
+    const code = String(p.partyCode || "").trim().toUpperCase();
+    const pt = (appSettings.parties || []).find(x => String(x.code).toUpperCase() === code);
+    const label = code ? `Party ${code}${pt ? ' — ' + pt.name : ''}` : "No Party Set";
+    if (!groups[label]) groups[label] = [];
+    groups[label].push(p);
   });
-  body.innerHTML = Object.entries(grouped).map(([heading, arr]) => `
+  body.innerHTML = Object.entries(groups).map(([lbl, items]) => `
     <div style="margin-bottom:12px;border:1px solid #e2e8f0;border-radius:9px;padding:8px;background:#f8fafc;">
-      <div style="font-weight:800;font-size:13px;color:var(--p);margin-bottom:6px;">🏭 ${escHtml(heading)} (${arr.length})</div>
-      ${arr.map(prod => {
-        const pic = prod.image || "https://via.placeholder.com/60?text=No+Img";
-        const sku = getProductSku(prod);
+      <div style="font-weight:800;font-size:13px;color:var(--p);margin-bottom:6px;">🏭 ${escHtml(lbl)} (${items.length})</div>
+      ${items.map(p => {
+        const imgSrc = p.image || "https://via.placeholder.com/60?text=No+Img";
+        const sku = getProductSku(p);
         return `<div class="ord-item-row">
-          <img src="${pic}" class="ord-thumb" onclick="zoomImage('${pic}')" />
+          <img src="${imgSrc}" class="ord-thumb" onclick="zoomImage('${imgSrc}')" />
           <div style="flex:1;">
-            <div style="font-weight:600;font-size:12px;">${escHtml(prod.name)} ${sku ? `<span class="badge">SKU: ${escHtml(sku)}</span>` : ''}</div>
-            <div style="font-size:11px;color:#555;">Sale: ₹${prod.price} | Set: ${prod.moq} | ${escHtml(prod.categoryName)}</div>
+            <div style="font-weight:600;font-size:12px;">${escHtml(p.name)} ${sku ? `<span class="badge">SKU: ${escHtml(sku)}</span>` : ''}</div>
+            <div style="font-size:11px;color:#555;">Sale: ₹${p.price} | Set: ${p.moq} | ${escHtml(p.categoryName)}</div>
           </div>
         </div>`;
       }).join("")}
     </div>`).join("");
   openTrackedModal("reorderModal");
 }
-
-function getItemBuyRate(item) {
-  let prod = item.prodId ? products.find(p => p.id === item.prodId) : null;
-  if (!prod) prod = products.find(p => p.name === item.name);
-  return getProductLandingCost(prod);
+function getItemBuyRate(it) {
+  let p = it.prodId ? products.find(x => x.id === it.prodId) : null;
+  if (!p) p = products.find(x => x.name === it.name);
+  return getProductLandingCost(p);
 }
 
 function renderAoAddDropdown() {
-  const query = (document.getElementById("aoAddSearch").value || "").trim().toLowerCase();
+  const q = (document.getElementById("aoAddSearch").value || "").trim().toLowerCase();
   const sel = document.getElementById("aoAddSelect");
-  const matches = query
-    ? products.filter(p => p.name.toLowerCase().includes(query) || (p.categoryName || "").toLowerCase().includes(query))
-    : products.slice(0, 60);
-  sel.innerHTML = matches.length
-    ? matches.slice(0, 60).map(p => `<option value="${p.id}">${escHtml(p.name)} (₹${p.price} | Set ${p.moq})</option>`).join("")
-    : `<option value="">No product found</option>`;
+  const list = q ? products.filter(p => p.name.toLowerCase().includes(q) || (p.categoryName || "").toLowerCase().includes(q)) : products.slice(0, 60);
+  sel.innerHTML = list.length ? list.slice(0, 60).map(p => `<option value="${p.id}">${escHtml(p.name)} (₹${p.price} | Set ${p.moq})</option>`).join("") : `<option value="">No product found</option>`;
 }
+
 function getCategoryDefaultsForItem(it) {
   const cat = categories.find(c => (it.category && c.name === it.category) || (it.categoryId && c.id === it.categoryId));
   return { hsn: (cat && cat.hsn) ? cat.hsn : "", gstPct: (cat && Number(cat.gstPct) > 0) ? Number(cat.gstPct) : 5 };
@@ -4016,90 +3999,131 @@ function recalcAdminOrder() {
 async function saveAdminOrder(sendWA) {
   const o = orders[editingOrderIdx]; if (!o) return;
   if (!editingOrderItems.length) { alert("Please add at least 1 item to save the bill."); return; }
-  let totalPcs = 0;
-  const updatedItems = editingOrderItems.map((it, i) => {
-    const q = Math.max(1, parseInt(document.getElementById("aoQty_" + i).value, 10) || 1);
-    const r = Math.max(0, Number(document.getElementById("aoRate_" + i).value) || 0);
-    const rm = ((document.getElementById("aoRem_" + i) || {}).value || "").trim();
-    const hEl = document.getElementById("aoHsn_" + i);
-    const gEl = document.getElementById("aoItemGst_" + i);
-    const defs = getCategoryDefaultsForItem(it);
-    const hsn = hEl ? hEl.value.trim() : (it.hsn || defs.hsn);
-    const gstPct = gEl ? (Number(gEl.value) || 0) : (Number(it.gstPct) || 0);
-    totalPcs += q;
-    return { ...it, qty: q, price: r, sub: q * r, remark: rm, hsn, gstPct };
-  });
+  showToast("⏳ Saving & Creating Bill...");
+  try {
+    let totalPcs = 0;
+    const updatedItems = editingOrderItems.map((it, i) => {
+      const q = Math.max(1, parseInt((document.getElementById("aoQty_" + i) || {}).value, 10) || 1);
+      const r = Math.max(0, Number((document.getElementById("aoRate_" + i) || {}).value) || 0);
+      const rm = ((document.getElementById("aoRem_" + i) || {}).value || "").trim();
+      const hEl = document.getElementById("aoHsn_" + i);
+      const gEl = document.getElementById("aoItemGst_" + i);
+      const defs = getCategoryDefaultsForItem(it);
+      const hsn = hEl ? hEl.value.trim() : (it.hsn || defs.hsn);
+      const gstPct = gEl ? (Number(gEl.value) || 0) : (Number(it.gstPct) || 0);
+      totalPcs += q;
+      return { ...it, qty: q, price: r, sub: q * r, remark: rm, hsn, gstPct };
+    });
 
-  const customerName = document.getElementById("aoCustName").value.trim() || "Customer";
-  const mobile = document.getElementById("aoCustMobile").value.replace(/\D/g, "");
-  const market = document.getElementById("aoCustMarket").value.trim();
-  const partyGstin = document.getElementById("aoCustGstin").value.trim().toUpperCase();
-  const remark = document.getElementById("aoCustRemark").value.trim();
+    const customerName = document.getElementById("aoCustName").value.trim() || "Customer";
+    const mobile = document.getElementById("aoCustMobile").value.replace(/\D/g, "");
+    const market = document.getElementById("aoCustMarket").value.trim();
+    const partyGstin = document.getElementById("aoCustGstin").value.trim().toUpperCase();
+    const remark = document.getElementById("aoCustRemark").value.trim();
 
-  const billType = document.getElementById("aoBillType").value || "NONGST";
-  const firmId = document.getElementById("aoFirmId").value || "";
-  const isGst = billType === "GST";
-  const invoiceNo = isGst ? document.getElementById("aoInvoiceNo").value.trim() : "";
-  const gstPct = isGst ? (Number(document.getElementById("aoGstPct").value) || 0) : 0;
-  const gstMode = document.getElementById("aoGstMode").value || "EXCL";
-  const gstTaxType = document.getElementById("aoGstTaxType").value || "CGST";
-  const ewayBillNo = isGst ? (document.getElementById("aoEwayNo").value || "").trim() : "";
+    const billType = document.getElementById("aoBillType").value || "NONGST";
+    const firmId = document.getElementById("aoFirmId").value || "";
+    const isGst = billType === "GST";
+    const invoiceNo = isGst ? document.getElementById("aoInvoiceNo").value.trim() : "";
+    const gstPct = isGst ? (Number(document.getElementById("aoGstPct").value) || 0) : 0;
+    const gstMode = document.getElementById("aoGstMode").value || "EXCL";
+    const gstTaxType = document.getElementById("aoGstTaxType").value || "CGST";
+    const ewayBillNo = isGst ? (document.getElementById("aoEwayNo").value || "").trim() : "";
 
-  const pct = Number(document.getElementById("aoDiscPct").value) || 0;
-  const flat = Number(document.getElementById("aoDiscFlat").value) || 0;
-  const extraCharge = Number(document.getElementById("aoExtraCharge").value) || 0;
-  const cartons = document.getElementById("aoCartons").value.trim();
-  const transportName = document.getElementById("aoTransport").value.trim();
-  const g = computeMultiGstOrderTotals(updatedItems, pct, flat, extraCharge, isGst, gstMode);
-  const nowMs = Date.now();
+    const pct = Number(document.getElementById("aoDiscPct").value) || 0;
+    const flat = Number(document.getElementById("aoDiscFlat").value) || 0;
+    const extraCharge = Number(document.getElementById("aoExtraCharge").value) || 0;
+    const cartons = document.getElementById("aoCartons").value.trim();
+    const transportName = document.getElementById("aoTransport").value.trim();
+    const g = computeMultiGstOrderTotals(updatedItems, pct, flat, extraCharge, isGst, gstMode);
+    const nowMs = Date.now();
 
-  if (isGst && !o.invoiceNo && firmId) {
-    const fIdx = (appSettings.firms || []).findIndex(x => x.id === firmId);
-    if (fIdx !== -1) {
-      appSettings.firms[fIdx].nextInvNo = (Number(appSettings.firms[fIdx].nextInvNo) || 1) + 1;
-      db.collection("settings").doc("config").set({ firms: appSettings.firms }, { merge: true }).catch(() => {});
-      renderAdminFirms();
+    if (isGst && !o.invoiceNo && firmId) {
+      const fIdx = (appSettings.firms || []).findIndex(x => x.id === firmId);
+      if (fIdx !== -1) {
+        appSettings.firms[fIdx].nextInvNo = (Number(appSettings.firms[fIdx].nextInvNo) || 1) + 1;
+        db.collection("settings").doc("config").set({ firms: appSettings.firms }, { merge: true }).catch(() => {});
+        renderAdminFirms();
+      }
     }
-  }
-  if (mobile.length === 10 && partyGstin) {
-    db.collection("customers").doc(mobile).set({ mobile, name: customerName, gstin: partyGstin, updatedAtMs: nowMs }, { merge: true }).catch(() => {});
-    const cObj = customers.find(x => String(x.mobile) === mobile);
-    if (cObj) cObj.gstin = partyGstin;
-  }
+    if (mobile.length === 10 && partyGstin) {
+      db.collection("customers").doc(mobile).set({ mobile, name: customerName, gstin: partyGstin, updatedAtMs: nowMs }, { merge: true }).catch(() => {});
+      const cObj = customers.find(x => String(x.mobile) === mobile);
+      if (cObj) cObj.gstin = partyGstin;
+    }
 
-  const upd = {
-    customerName, mobile, market, partyGstin, remark,
-    billType, firmId, invoiceNo, gstPct, gstMode, gstTaxType, ewayBillNo,
-    taxableAmt: g.taxable, gstAmt: g.gstAmt, gstSlabs: g.slabs, roundOff: g.roundOff,
-    items: updatedItems, totalPcs, subtotal: g.sub, discountPct: pct, discountFlat: flat,
-    discountAmt: g.discTotal, extraCharge, cartons, transportName, totalAmt: g.finalAmt,
-    updatedAtMs: nowMs
-  };
-  await db.collection("orders").doc(o.id).update(upd);
-  const fullOrd = { ...o, ...upd };
-  orders[editingOrderIdx] = fullOrd;
-  saveAdminSnapshotToCache();
-  renderAdminOrders();
-  closeActiveModal("adminOrdModal");
-  await shareOrDownloadPDF(fullOrd, sendWA);
+    const upd = {
+      customerName, mobile, market, partyGstin, remark,
+      billType, firmId, invoiceNo, gstPct, gstMode, gstTaxType, ewayBillNo,
+      taxableAmt: g.taxable, gstAmt: g.gstAmt, gstSlabs: g.slabs, roundOff: g.roundOff,
+      items: updatedItems, totalPcs, subtotal: g.sub, discountPct: pct, discountFlat: flat,
+      discountAmt: g.discTotal, extraCharge, cartons, transportName, totalAmt: g.finalAmt,
+      updatedAtMs: nowMs
+    };
+    await db.collection("orders").doc(o.id).update(upd);
+    const fullOrd = { ...o, ...upd };
+    orders[editingOrderIdx] = fullOrd;
+    saveAdminSnapshotToCache();
+    renderAdminOrders();
+    closeActiveModal("adminOrdModal");
+    await shareOrDownloadPDF(fullOrd, sendWA);
+  } catch (err) {
+    alert("Save/Bill Error: " + (err && err.message ? err.message : err));
+  }
 }
+
 function loadImgElement(src) {
   return new Promise(res => {
     if (!src) { res(null); return; }
+    let done = false;
+    const finish = val => { if (!done) { done = true; res(val); } };
+    const timer = setTimeout(() => finish(null), 3500);
     const im = new Image();
-    im.crossOrigin = "anonymous";
-    im.onload = () => res(im);
-    im.onerror = () => res(null);
+    if (!String(src).startsWith("data:")) im.crossOrigin = "anonymous";
+    im.onload = () => { clearTimeout(timer); finish((im.naturalWidth > 0 || im.width > 0) ? im : null); };
+    im.onerror = () => { clearTimeout(timer); finish(null); };
     im.src = src;
+  });
+}
+
+function safeDrawImg(ctx, img, x, y, w, h) {
+  try {
+    if (img && (img.width > 0 || img.naturalWidth > 0)) ctx.drawImage(img, x, y, w, h);
+  } catch (e) {}
+}
+
+function canvasToJpegBlob(cv) {
+  return new Promise(res => {
+    try {
+      if (cv.toBlob) {
+        cv.toBlob(b => {
+          if (b) { res(b); return; }
+          try {
+            const dUrl = cv.toDataURL("image/jpeg", 0.92);
+            const bin = atob(dUrl.split(",")[1]);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            res(new Blob([arr], { type: "image/jpeg" }));
+          } catch (e2) { res(null); }
+        }, "image/jpeg", 0.92);
+      } else {
+        const dUrl = cv.toDataURL("image/jpeg", 0.92);
+        const bin = atob(dUrl.split(",")[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        res(new Blob([arr], { type: "image/jpeg" }));
+      }
+    } catch (e) { res(null); }
   });
 }
 
 function makeUpiQrCanvas(upiId, payeeName, amount) {
   if (!upiId || typeof QRious === "undefined") return null;
   try {
+    const cv = document.createElement("canvas");
     const uri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName || "Raza Traders")}${amount > 0 ? '&am=' + Number(amount).toFixed(2) : ''}&cu=INR`;
-    const qr = new QRious({ value: uri, size: 120, level: "M" });
-    return qr.canvas;
+    new QRious({ element: cv, value: uri, size: 120, level: "M" });
+    return cv.width > 0 ? cv : null;
   } catch (e) { return null; }
 }
 
@@ -4151,7 +4175,7 @@ async function buildBillImageBlobs(ord) {
       ctx.fillStyle = "#d4af37"; ctx.fillRect(0, topH - 6, W, 6);
 
       let tx = 28;
-      if (logoImg) { ctx.drawImage(logoImg, 24, 18, 78, 78); tx = 116; }
+      if (logoImg) { safeDrawImg(ctx, logoImg, 24, 18, 78, 78); tx = 116; }
       ctx.fillStyle = "#d4af37"; ctx.font = "bold 28px sans-serif";
       ctx.fillText(shopName.toUpperCase().slice(0, 30), tx, 44);
       ctx.fillStyle = "#e2e8f0"; ctx.font = "500 14px sans-serif";
@@ -4290,11 +4314,11 @@ async function buildBillImageBlobs(ord) {
         }
         // Signatory + UPI QR side by side on left bottom
         ctx.strokeStyle = "#475569"; ctx.strokeRect(28, ly + 8, 220, 88);
-        if (signImg) ctx.drawImage(signImg, 48, ly + 12, 160, 58);
+        if (signImg) safeDrawImg(ctx, signImg, 48, ly + 12, 160, 58);
         ctx.fillStyle = "#334155"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center";
         ctx.fillText("Authorized Signatory", 138, ly + 88); ctx.textAlign = "left";
         if (qrCanvas) {
-          ctx.drawImage(qrCanvas, 266, ly + 6, 86, 86);
+          safeDrawImg(ctx, qrCanvas, 266, ly + 6, 86, 86);
           ctx.fillStyle = "#0f766e"; ctx.font = "bold 11px sans-serif";
           ctx.fillText("Scan & Pay", 278, ly + 103);
         }
@@ -4373,7 +4397,7 @@ async function buildBillImageBlobs(ord) {
       ctx.fillStyle = "#99f6e4"; ctx.fillRect(0, topH - 2, W, 2);
 
       let tx = 30;
-      if (logoImg) { ctx.drawImage(logoImg, 24, 20, 68, 68); tx = 106; }
+      if (logoImg) { safeDrawImg(ctx, logoImg, 24, 20, 68, 68); tx = 106; }
       ctx.fillStyle = "#0f766e"; ctx.font = "bold 30px sans-serif";
       ctx.fillText(shopName.toUpperCase().slice(0, 28), tx, 50);
       ctx.fillStyle = "#334155"; ctx.font = "500 15px sans-serif";
@@ -4444,7 +4468,7 @@ async function buildBillImageBlobs(ord) {
           ctx.fillText(`Dispatch: ${ord.cartons ? ord.cartons + ' | ' : ''}${ord.transportName || ''}`, 36, y + 38);
         }
         if (qrCanvas) {
-          ctx.drawImage(qrCanvas, 36, y + 54, 102, 102);
+          safeDrawImg(ctx, qrCanvas, 36, y + 54, 102, 102);
           ctx.fillStyle = "#0f766e"; ctx.font = "bold 13px sans-serif";
           ctx.fillText("Scan & Pay (UPI)", 36, y + 172);
         }
@@ -4472,51 +4496,110 @@ async function buildBillImageBlobs(ord) {
       }
     }
 
-    blobs.push(new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.92)));
+    blobs.push(canvasToJpegBlob(c));
   }
   return Promise.all(blobs);
 }
 
-async function shareOrDownloadPDF(ord, isShare) {
-  const blobs = await buildBillImageBlobs(ord);
-  const firm = getFirmById(ord.firmId);
-  const fSafe = (firm.name || "RazaTraders").replace(/[^a-zA-Z0-9]/g, "").slice(0, 14);
-  const tag = (ord.invoiceNo || ord.mobile || ord.customerName || "Bill").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 16);
-  const files = blobs.map((b, i) => new File([b], `${fSafe}_${tag}${blobs.length > 1 ? '_P' + (i + 1) : ''}.jpg`, { type: "image/jpeg" }));
+let currentPreviewFiles = [];
+let currentPreviewMeta = { title: "Bill Image", text: "", mobile: "" };
 
-  if (isShare && navigator.canShare) {
+function openImagePreviewModal(files, meta) {
+  currentPreviewFiles = (files || []).filter(Boolean);
+  currentPreviewMeta = meta || { title: "Image Ready", text: "", mobile: "" };
+  const titleEl = document.getElementById("bpModalTitle");
+  if (titleEl) titleEl.innerText = currentPreviewMeta.title || "🖼️ Bill Image Ready";
+  const wrap = document.getElementById("bpImagesWrap");
+  wrap.innerHTML = "";
+  currentPreviewFiles.forEach((file, idx) => {
+    const imgUrl = URL.createObjectURL(file);
+    const holder = document.createElement("div");
+    holder.style.cssText = "background:#fff;border-radius:6px;padding:4px;border:1px solid #cbd5e1;";
+    if (currentPreviewFiles.length > 1) {
+      const cap = document.createElement("div");
+      cap.style.cssText = "font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;text-align:center;";
+      cap.innerText = `Page ${idx + 1} of ${currentPreviewFiles.length}`;
+      holder.appendChild(cap);
+    }
+    const img = document.createElement("img");
+    img.src = imgUrl;
+    img.style.cssText = "width:100%;height:auto;display:block;border-radius:4px;";
+    img.onclick = () => zoomImage(imgUrl);
+    holder.appendChild(img);
+    wrap.appendChild(holder);
+  });
+  openTrackedModal("billPreviewModal");
+}
+
+function triggerBillPreviewDownload() {
+  if (!currentPreviewFiles.length) { alert("No image ready to download."); return; }
+  try {
+    currentPreviewFiles.forEach((f, idx) => {
+      const runDl = () => {
+        const url = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = f.name || ("Bill_" + Date.now() + ".jpg");
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      if (idx === 0) runDl();
+      else setTimeout(runDl, idx * 350);
+    });
+    showToast(`✓ ${currentPreviewFiles.length} image${currentPreviewFiles.length > 1 ? 's' : ''} saved to Downloads!`);
+  } catch (e) {
+    alert("Download Error: " + e.message);
+  }
+}
+
+async function triggerBillPreviewShare() {
+  if (!currentPreviewFiles.length) { alert("No image ready to share."); return; }
+  // 0-delay synchronous user gesture! Android Share sheet opens reliably!
+  if (navigator.share) {
     try {
-      if (navigator.canShare({ files })) {
+      const canFiles = navigator.canShare ? navigator.canShare({ files: currentPreviewFiles }) : true;
+      if (canFiles) {
         await navigator.share({
-          files,
-          title: `${ord.billType === "GST" ? "Tax Invoice" : "Estimate Bill"} - ${ord.customerName || ''}`,
-          text: `Namaste ${ord.customerName || 'Ji'}, ${firm.name} se aapka bill (${files.length > 1 ? files.length + ' pages' : '1 page'}) attach hai.`
+          files: currentPreviewFiles,
+          title: currentPreviewMeta.title || "Bill Image",
+          text: currentPreviewMeta.text || ""
         });
         return;
       }
-    } catch (e) { if (e.name === "AbortError") return; }
-  }
-
-  files.forEach((f, idx) => {
-    setTimeout(() => {
-      const url = URL.createObjectURL(f);
-      const a = document.createElement("a");
-      a.href = url; a.download = f.name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, idx * 250);
-  });
-
-  if (isShare) {
-    const n = String(ord.mobile || "").replace(/\D/g, "");
-    if (n.length >= 10) {
-      const waNum = n.length === 10 ? "91" + n : n;
-      window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(`Namaste ${ord.customerName || 'Ji'}, ${firm.name} se aapka bill download ho gaya hai.`)}`, "_blank");
-    } else {
-      showToast(`✓ ${files.length} bill image${files.length > 1 ? 's' : ''} downloaded!`);
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
     }
-  } else {
-    showToast(`✓ ${files.length} bill image${files.length > 1 ? 's' : ''} downloaded!`);
+  }
+  // Fallback if device browser does not support file sharing
+  triggerBillPreviewDownload();
+  const n = String(currentPreviewMeta.mobile || "").replace(/\D/g, "");
+  if (n.length >= 10) {
+    const waNum = n.length === 10 ? "91" + n : n;
+    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(currentPreviewMeta.text || "Bill image downloaded.")}`, "_blank");
+  }
+}
+
+async function shareOrDownloadPDF(ord, isShare) {
+  try {
+    showToast("⏳ Preparing Bill Image...");
+    const rawBlobs = await buildBillImageBlobs(ord);
+    const blobs = (rawBlobs || []).filter(Boolean);
+    if (!blobs.length) { alert("Bill image could not be created. Please try again."); return; }
+    const firm = getFirmById(ord.firmId);
+    const fSafe = (firm.name || "RazaTraders").replace(/[^a-zA-Z0-9]/g, "").slice(0, 14) || "RazaTraders";
+    const tag = (ord.invoiceNo || ord.mobile || ord.customerName || "Bill").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 16) || "Bill";
+    const files = blobs.map((b, i) => new File([b], `${fSafe}_${tag}${blobs.length > 1 ? '_P' + (i + 1) : ''}.jpg`, { type: "image/jpeg" }));
+    const title = `${ord.billType === "GST" ? "🧾 GST Tax Invoice" : "📄 Estimate Bill"} (${ord.customerName || 'Customer'})`;
+    const msg = `Namaste ${ord.customerName || 'Ji'}, ${firm.name} se aapka bill (${files.length > 1 ? files.length + ' pages' : '1 page'}) attach hai.`;
+    openImagePreviewModal(files, { title, text: msg, mobile: ord.mobile || "" });
+    if (!isShare) {
+      triggerBillPreviewDownload();
+    }
+  } catch (err) {
+    alert("Bill Image Error: " + (err && err.message ? err.message : err));
   }
 }
 
@@ -4556,6 +4639,7 @@ function zoomImage(src) {
 function closeZoomModal() {
   closeActiveModal("zoomModal");
 }
+
 function switchTab(tab) {
   ["prod","cat","ord","usr","off","set"].forEach(t => {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
@@ -5030,6 +5114,7 @@ function renderAdminProducts() {
     </div>`;
   }).join("") : `<p style="color:var(--m);font-size:13px;">No products found.</p>`;
 }
+
 // --- CATEGORIES: ORDER ARRANGE (↑/↓) & SEASONAL LIVE/OFF SWITCH ---
 async function saveCategory() {
   const name = document.getElementById("catName").value.trim(), password = document.getElementById("catPass").value.trim();
@@ -5352,7 +5437,8 @@ function renderAdminVouchers() {
     </div>`;
   }).join("") : `<p style="color:var(--m);font-size:12px;">No vouchers yet.</p>`;
 }
-// --- USERS, CREDIT LIMIT, CUSTOMER PIN RESET & ORDER STATS ---
+
+// --- USERS, CUSTOMER PIN RESET & ORDER STATS ---
 async function setCustomerCreditLimit(mob) {
   const c = customers.find(x => String(x.mobile) === String(mob));
   const cur = c ? (Number(c.creditLimit) || 0) : 0;
@@ -5375,20 +5461,19 @@ async function resetCustomerPin(mob) {
     alert("Please enter exact 4 digits (Ex: 1234).");
     return;
   }
-  await db.collection("customers").doc(mob).set({ mobile: mob, pin: cleanPin, updatedAtMs: Date.now() }, { merge: true });
+  await db.collection("customers").doc(mob).set({ mobile: mob, pin: cleanPin }, { merge: true });
   const c = customers.find(x => x.mobile === mob);
   if (c) c.pin = cleanPin;
-  saveAdminSnapshotToCache();
   renderAdminCustomers();
   showToast(`✓ PIN updated to ${cleanPin}`);
 }
 
-async function toggleBlockCustomer(mob, sb) { await db.collection("customers").doc(mob).set({ mobile: mob, blocked: sb, updatedAtMs: Date.now() }, { merge: true }); await loadAdminRecords(false); }
+async function toggleBlockCustomer(mob, sb) { await db.collection("customers").doc(mob).set({ mobile: mob, blocked: sb }, { merge: true }); await loadAdminRecords(false); }
 async function deleteCustomer(mob) { if (confirm("Delete user " + mob + "?")) { await db.collection("customers").doc(mob).delete(); await loadAdminRecords(false); } }
 async function manualBlockCustomer() {
   const mob = document.getElementById("manualBlockNum").value.replace(/\D/g, "");
   if (mob.length !== 10) { alert("Enter a valid 10-digit mobile number."); return; }
-  await db.collection("customers").doc(mob).set({ mobile: mob, name: "Blocked Number", blocked: true, updatedAtMs: Date.now() }, { merge: true });
+  await db.collection("customers").doc(mob).set({ mobile: mob, name: "Blocked Number", blocked: true }, { merge: true });
   document.getElementById("manualBlockNum").value = ""; await loadAdminRecords(false); showToast("✓ " + mob + " blocked!");
 }
 
@@ -5414,7 +5499,10 @@ function openUserWaModal(mob, name) {
   const waNum = n.length === 10 ? "91" + n : n;
   const url = window.location.origin + window.location.pathname;
   const catsHtml = categories.map(c => {
-    const msg = `Namaste ${name || 'Ji'},\n*${appSettings.shopName} - ${c.name} Catalog*\nLink: ${url}?pass=${encodeURIComponent(c.password || '')}\nRate Password: *${c.password || ''}*`;
+    const msg = `Namaste ${name || 'Ji'},
+*${appSettings.shopName} - ${c.name} Catalog*
+Link: ${url}?pass=${encodeURIComponent(c.password || '')}
+Rate Password: *${c.password || ''}*`;
     return `<button type="button" class="btn" style="background:#0f766e;text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}?text=${encodeURIComponent(msg)}','_blank');closeActiveModal('userWaModal');">🔑 ${escHtml(c.name)} (Pass: ${escHtml(c.password)})</button>`;
   }).join("");
   const normalBtn = `<button type="button" class="btn btn-s" style="text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}','_blank');closeActiveModal('userWaModal');">💬 Open Normal WhatsApp Chat</button>`;
@@ -5492,7 +5580,7 @@ async function toggleOrderItemPacked(ordIdx, itemIdx) {
   if (!o || !o.items || !o.items[itemIdx]) return;
   o.items[itemIdx].packed = !o.items[itemIdx].packed;
   renderAdminOrders();
-  db.collection("orders").doc(o.id).update({ items: o.items, updatedAtMs: Date.now() }).catch(() => {});
+  db.collection("orders").doc(o.id).update({ items: o.items }).catch(() => {});
 }
 
 let activePayOrdIdx = -1;
@@ -5502,13 +5590,15 @@ function updateOrderPayment(ordIdx) {
   activePayOrdIdx = ordIdx;
   const total = Number(o.totalAmt) || 0;
   const paid = Number(o.paidAmt) || 0;
-  const retA = Number(o.returnAmt) || 0;
-  const netBaki = Math.max(0, total - paid - retA);
-  document.getElementById("payModalInfo").innerHTML = `<strong>${escHtml(o.customerName)}</strong><br>Total Bill: <strong>₹${total}</strong>${retA > 0 ? ` | Return: <strong>-₹${retA}</strong>` : ''} | Paid: <strong style="color:var(--s);">₹${paid}</strong> | Baki: <strong style="color:var(--d);">₹${netBaki}</strong>`;
-  document.getElementById("payAddAmt").value = netBaki > 0 ? String(netBaki) : "";
+  const baki = Math.max(0, total - paid);
+  document.getElementById("payModalInfo").innerHTML = `<strong>${escHtml(o.customerName)}</strong><br>Total Bill: <strong>₹${total}</strong> | Paid: <strong style="color:var(--s);">₹${paid}</strong> | Baki: <strong style="color:var(--d);">₹${baki}</strong>`;
+  document.getElementById("payAddAmt").value = baki > 0 ? String(baki) : "";
   document.getElementById("payModeSel").value = "Cash";
   document.getElementById("payDateInp").value = new Date().toISOString().slice(0, 10);
   document.getElementById("payNoteInp").value = "";
+  const retA = Number(o.returnAmt) || 0;
+  const netBaki = Math.max(0, total - paid - retA);
+  document.getElementById("payAddAmt").value = netBaki > 0 ? String(netBaki) : "";
   const hist = Array.isArray(o.payments) ? o.payments : [];
   document.getElementById("payHistoryList").innerHTML = hist.length
     ? `<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">Payment History:</div>` + hist.map((h, hi) => `<div class="list-item" style="padding:5px 0;font-size:12px;"><span>${escHtml(h.date || '')} • <strong>₹${h.amt}</strong> (${escHtml(h.mode || 'Cash')})${h.note ? ' — ' + escHtml(h.note) : ''}</span><button type="button" class="btn-sm" style="background:#0f766e;padding:3px 7px;font-size:11px;" onclick="sharePaymentReceiptImage(${ordIdx}, ${hi})">🧾 Rasid</button></div>`).join("")
@@ -5607,15 +5697,10 @@ async function sharePaymentReceiptImage(ordIdx, payIdx) {
   ctx.fillStyle = "#475569"; ctx.font = "600 14px sans-serif"; ctx.textAlign = "center";
   ctx.fillText(`Thank you! — ${firm.name || appSettings.shopName}`, W / 2, H - 16);
 
-  const blob = await new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.92));
+  const blob = await canvasToJpegBlob(c);
+  if (!blob) { alert("Receipt image failed."); return; }
   const file = new File([blob], `Rasid_${(o.mobile || o.customerName || 'Pay').replace(/[^a-zA-Z0-9]/g, '')}.jpg`, { type: "image/jpeg" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Payment Receipt", text: `Namaste ${o.customerName || 'Ji'}, ₹${p.amt} (${p.mode}) jama rasid attach hai.` }); return; } catch (e) { if (e.name === "AbortError") return; }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast("✓ Receipt downloaded!");
+  openImagePreviewModal([file], { title: "🧾 Payment Receipt (Rasid)", text: `Namaste ${o.customerName || 'Ji'}, ₹${p.amt} (${p.mode}) jama rasid attach hai.`, mobile: o.mobile || "" });
 }
 
 async function setOrderDueDate(ordIdx) {
@@ -5671,8 +5756,7 @@ function sendDispatchMsgWA(ordIdx) {
   }
   if (nag !== o.cartons || tr !== o.transportName) {
     o.cartons = nag; o.transportName = tr;
-    db.collection("orders").doc(o.id).update({ cartons: nag, transportName: tr, updatedAtMs: Date.now() }).catch(() => {});
-    saveAdminSnapshotToCache();
+    db.collection("orders").doc(o.id).update({ cartons: nag, transportName: tr }).catch(() => {});
     renderAdminOrders();
   }
   const msg = `Namaste ${o.customerName || 'Ji'},\nAapka order (${nag})${tr ? ' ' + tr + ' se' : ''} dispatch kar diya gaya hai.\nFinal Bill: ₹${o.totalAmt} (${o.totalPcs} pcs)\n\n— ${appSettings.shopName}`;
@@ -5681,6 +5765,7 @@ function sendDispatchMsgWA(ordIdx) {
   const waNum = n.length === 10 ? "91" + n : n;
   window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
 }
+
 function openPickingListModal() {
   const activeOrds = orders.filter(o => (o.status || "New") === "New" || o.status === "Accepted");
   const mkts = Array.from(new Set(activeOrds.map(o => (o.market || "").trim()).filter(Boolean))).sort();
@@ -5888,7 +5973,7 @@ function openPartyKhataModal(mob, name) {
   list.forEach(o => { totBill += Number(o.totalAmt) || 0; totPaid += Number(o.paidAmt) || 0; totRet += Number(o.returnAmt) || 0; });
   const totBaki = Math.max(0, totBill - totPaid - totRet);
   document.getElementById("khataTitle").innerText = `📖 Khata: ${name || mob}`;
-  document.getElementById("khataSummary").innerHTML = `Total Bills: <strong>${list.length}</strong> | Total Maal: <strong>₹${totBill}</strong>${totRet > 0 ? ` | Return: <strong>-₹${totRet}</strong>` : ''}<br>Total Jama: <strong style="color:var(--s);">₹${totPaid}</strong> | Total Baki: <strong style="color:var(--d);">₹${totBaki}</strong>`;
+  document.getElementById("khataSummary").innerHTML = `Total Bills: <strong>${list.length}</strong> | Total Maal: <strong>₹${totBill}</strong><br>Total Jama: <strong style="color:var(--s);">₹${totPaid}</strong> | Total Baki: <strong style="color:var(--d);">₹${totBaki}</strong>`;
   document.getElementById("khataShareStmtBtn").onclick = () => sharePartyStatementImage(mob, name);
   document.getElementById("khataBillsBody").innerHTML = list.length ? list.map(o => {
     const dt = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleDateString("en-IN") : "";
@@ -5896,7 +5981,7 @@ function openPartyKhataModal(mob, name) {
     return `<div class="list-item">
       <div>
         <div style="font-weight:700;font-size:12px;">${dt} ${o.invoiceNo ? `(${escHtml(o.invoiceNo)})` : ''} ${baki === 0 ? '<span class="badge badge-grn">PAID</span>' : `<span class="badge badge-red">Baki ₹${baki}</span>`}</div>
-        <div style="font-size:11px;color:#555;">Bill: ₹${amt} | Jama: ₹${paid}${Number(o.returnAmt) > 0 ? ' | Ret: -₹' + o.returnAmt : ''} | ${o.totalPcs || 0} pcs</div>
+        <div style="font-size:11px;color:#555;">Bill: ₹${amt} | Jama: ₹${paid} | ${o.totalPcs || 0} pcs</div>
       </div>
     </div>`;
   }).join("") : `<p style="color:var(--m);font-size:12px;">No bills found.</p>`;
@@ -5956,15 +6041,10 @@ async function sharePartyStatementImage(mob, name) {
   ctx.fillText(`Total Balance Due: ₹${grandBaki}`, W - 36, y + 48);
   ctx.textAlign = "left";
 
-  const blob = await new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.92));
-  const file = new File([blob], `Statement_${(mob || name || 'Party').replace(/[^a-zA-Z0-9]/g,'')}.jpg`, { type: "image/jpeg" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Payment Statement", text: `Namaste ${name || 'Ji'}, ${appSettings.shopName} se aapka baki hisab (₹${grandBaki}) attach hai.` }); return; } catch (e) { if (e.name === "AbortError") return; }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast("✓ Statement image downloaded!");
+  const blob = await canvasToJpegBlob(c);
+  if (!blob) { alert("Statement image failed."); return; }
+  const file = new File([blob], `Statement_${(mob || name || 'Party').replace(/[^a-zA-Z0-9]/g, '')}.jpg`, { type: "image/jpeg" });
+  openImagePreviewModal([file], { title: "📄 Payment Statement (Hisab)", text: `Namaste ${name || 'Ji'}, ${appSettings.shopName} se aapka baki hisab (₹${grandBaki}) attach hai.`, mobile: mob || "" });
 }
 
 function exportOrdersCSV() {
@@ -6258,6 +6338,8 @@ async function downloadFullBackup() {
     btn.innerText = "📥 Download Full Data Backup"; btn.disabled = false;
   }
 }
+
+
 // =========================================================================
 // V5 MODULES: VISITS, PURCHASES, GSTR SUMMARY, EXPENSES, TASKS, FIRM ZIP, POSTER
 // =========================================================================
@@ -6788,15 +6870,10 @@ async function generateStockPosterImage() {
   ctx.fillStyle = "#ffffff"; ctx.font = "bold 19px sans-serif"; ctx.textAlign = "center";
   ctx.fillText(`Order on WhatsApp: ${appSettings.whatsapp || appSettings.shopName}`, W / 2, H - 21);
 
-  const blob = await new Promise(res => c.toBlob(b => res(b), "image/jpeg", 0.92));
+  const blob = await canvasToJpegBlob(c);
+  if (!blob) { alert("Poster image failed."); return; }
   const file = new File([blob], `NewStock_Poster_${Date.now()}.jpg`, { type: "image/jpeg" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "New Stock Poster", text: `${appSettings.shopName} — New Stock Arrivals!` }); return; } catch (e) { if (e.name === "AbortError") return; }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a"); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast("✓ New Stock Poster downloaded!");
+  openImagePreviewModal([file], { title: "🖼️ New Stock Poster", text: `${appSettings.shopName} — New Stock Arrivals!`, mobile: "" });
 }
 
 initApp();
