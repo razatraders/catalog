@@ -1091,7 +1091,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <h3 id="bpModalTitle">🖼️ Bill Image Ready</h3>
       <button type="button" class="btn-sm" style="background:var(--d);padding:4px 9px;" onclick="closeActiveModal('billPreviewModal')">✕</button>
     </div>
-    <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Bill image ready hai! Neeche button daba kar seedha <strong>WhatsApp Share</strong> ya <strong>Download</strong> karein.</p>
+    <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Bill image ready hai! Neeche button daba kar <strong>WhatsApp Share</strong> ya <strong>Download</strong> karein. (Photo tap karke zoom bhi kar sakte hain.)</p>
     <div id="bpImagesWrap" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;background:#e5e7eb;padding:8px;border-radius:8px;margin-bottom:10px;"></div>
     <button type="button" class="btn btn-s" id="bpShareBtn" onclick="triggerBillPreviewShare()">💬 Share on WhatsApp</button>
     <button type="button" class="btn" id="bpDownloadBtn" style="margin-top:8px;" onclick="triggerBillPreviewDownload()">📥 Download Image</button>
@@ -1106,7 +1106,7 @@ function isInstalledApp() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js").then(r => { if (r && r.update) r.update(); }).catch(() => {});
 }
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -1175,6 +1175,10 @@ function showToast(msg) {
 
 function escHtml(s) {
   return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+function escJsAttr(s) {
+  return escHtml(String(s || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\r?\n/g, " "));
 }
 
 function togglePinVis() {
@@ -1307,7 +1311,7 @@ let appSettings = {
 };
 
 // --- SMART BACK BUTTON & DOUBLE-BACK TO EXIT ---
-const ALL_MODAL_IDS = ["billPreviewModal","zoomModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
+const ALL_MODAL_IDS = ["zoomModal","billPreviewModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
 let lastBackPressMs = 0;
 let photoZoomLevel = 1;
 
@@ -3478,18 +3482,20 @@ function numberToIndianWords(num) {
 }
 
 async function createDirectAdminBill() {
+  const nowMs = Date.now();
   const newOrd = {
     customerName: "Walk-in Party", mobile: "", market: "", remark: "", partyGstin: "",
-    status: "New", billType: "NONGST", firmId: "", invoiceNo: "", gstPct: 5, gstMode: "EXCL", gstTaxType: "CGST",
+    status: "New", billType: "NONGST", firmId: "", invoiceNo: "", gstPct: 5, gstMode: "EXCL", gstTaxType: "CGST", ewayBillNo: "",
     items: [], totalPcs: 0, subtotal: 0, discountPct: 0, discountFlat: 0, discountAmt: 0,
-    extraCharge: 0, taxableAmt: 0, gstAmt: 0, roundOff: 0, paidAmt: 0, payments: [], dueDate: "",
-    cartons: "", transportName: "", orderBy: "Owner (Direct)", totalAmt: 0,
+    extraCharge: 0, taxableAmt: 0, gstAmt: 0, roundOff: 0, paidAmt: 0, returnAmt: 0, payments: [], dueDate: "",
+    cartons: "", transportName: "", orderBy: "Owner (Direct)", totalAmt: 0, updatedAtMs: nowMs,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
   try {
     const ref = await db.collection("orders").add(newOrd);
-    orders.unshift({ id: ref.id, ...newOrd, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } });
+    orders.unshift({ id: ref.id, ...newOrd, _createdMs: nowMs, createdAt: { toDate: () => new Date(nowMs), toMillis: () => nowMs } });
     document.getElementById("totalOrdCount").innerText = orders.length;
+    saveAdminSnapshotToCache();
     renderAdminOrders();
     openAdminOrderEdit(0);
     showToast("✓ New Direct Bill opened!");
@@ -4118,10 +4124,11 @@ function canvasToJpegBlob(cv) {
 }
 
 function makeUpiQrCanvas(upiId, payeeName, amount) {
-  if (!upiId || typeof QRious === "undefined") return null;
+  const cleanUpi = String(upiId || "").trim();
+  if (!cleanUpi || typeof QRious === "undefined") return null;
   try {
     const cv = document.createElement("canvas");
-    const uri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName || "Raza Traders")}${amount > 0 ? '&am=' + Number(amount).toFixed(2) : ''}&cu=INR`;
+    const uri = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(payeeName || "Raza Traders")}${amount > 0 ? '&am=' + Number(amount).toFixed(2) : ''}&cu=INR`;
     new QRious({ element: cv, value: uri, size: 120, level: "M" });
     return cv.width > 0 ? cv : null;
   } catch (e) { return null; }
@@ -4153,6 +4160,7 @@ async function buildBillImageBlobs(ord) {
     const pageItems = items.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
     const isLast = (p === totalPages - 1);
     const W = 900;
+    const c = document.createElement("canvas");
 
     if (isGst) {
       // === DESIGN 1: FORMAL CORPORATE DARK NAVY + GOLD GST TAX INVOICE ===
@@ -4162,10 +4170,9 @@ async function buildBillImageBlobs(ord) {
       const rowH = 50;
       const tableH = 42 + pageItems.length * rowH + 10;
       const slabH = slabRates.length ? (32 + slabRates.length * 24 + 14) : 0;
-      const footH = isLast ? Math.max(330, 230 + slabH + (qrCanvas ? 20 : 0)) + (footerNote ? 42 : 0) : 76;
+      const footH = isLast ? Math.max(350, 270 + slabH + (qrCanvas ? 20 : 0)) + (footerNote ? 48 : 0) : 76;
       const H = headerH + tableH + footH;
 
-      const c = document.createElement("canvas");
       c.width = W; c.height = H;
       const ctx = c.getContext("2d");
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
@@ -4383,10 +4390,9 @@ async function buildBillImageBlobs(ord) {
       const headerH = topH + 16 + cardH + 16;
       const rowH = 50;
       const tableH = 40 + pageItems.length * rowH + 14;
-      const footH = isLast ? (248 + (footerNote ? 42 : 0)) : 76;
+      const footH = isLast ? (276 + (footerNote ? 48 : 0)) : 76;
       const H = headerH + tableH + footH;
 
-      const c = document.createElement("canvas");
       c.width = W; c.height = H;
       const ctx = c.getContext("2d");
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
@@ -4502,9 +4508,12 @@ async function buildBillImageBlobs(ord) {
 }
 
 let currentPreviewFiles = [];
+let currentPreviewUrls = [];
 let currentPreviewMeta = { title: "Bill Image", text: "", mobile: "" };
 
 function openImagePreviewModal(files, meta) {
+  currentPreviewUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+  currentPreviewUrls = [];
   currentPreviewFiles = (files || []).filter(Boolean);
   currentPreviewMeta = meta || { title: "Image Ready", text: "", mobile: "" };
   const titleEl = document.getElementById("bpModalTitle");
@@ -4513,6 +4522,7 @@ function openImagePreviewModal(files, meta) {
   wrap.innerHTML = "";
   currentPreviewFiles.forEach((file, idx) => {
     const imgUrl = URL.createObjectURL(file);
+    currentPreviewUrls.push(imgUrl);
     const holder = document.createElement("div");
     holder.style.cssText = "background:#fff;border-radius:6px;padding:4px;border:1px solid #cbd5e1;";
     if (currentPreviewFiles.length > 1) {
@@ -5208,8 +5218,8 @@ function renderAdminCategories() {
       <div style="display:flex;justify-content:flex-end;gap:4px;flex-wrap:wrap;">
         <button class="btn-sm" style="background:#0369a1;" onclick="editCatHsnGst('${c.id}')">HSN/GST</button>
         <button class="btn-sm" style="background:${c.offSeason ? '#6b7280' : '#0f766e'};" onclick="toggleCategorySeason('${c.id}', ${!!c.offSeason})">${c.offSeason ? 'Off' : 'Live'}</button>
-        <button class="btn-sm" style="background:var(--s);" onclick="copyCategoryLink('${escHtml(c.name)}','${escHtml(c.password)}')">Share</button>
-        <button class="btn-sm" style="background:var(--p);" onclick="editCatPass('${c.id}','${escHtml(c.password)}')">Pass</button>
+        <button class="btn-sm" style="background:var(--s);" onclick="copyCategoryLink('${escJsAttr(c.name)}','${escJsAttr(c.password)}')">Share</button>
+        <button class="btn-sm" style="background:var(--p);" onclick="editCatPass('${c.id}','${escJsAttr(c.password)}')">Pass</button>
         <button class="btn-sm" style="background:var(--d);" onclick="deleteCategory('${c.id}')">X</button>
       </div>
     </div>`).join("") : `<p style="color:var(--m);font-size:13px;">No categories yet.</p>`;
@@ -5544,9 +5554,9 @@ function renderAdminCustomers() {
         </div>
       </div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-        <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openPartyKhataModal('${escHtml(c.mobile)}','${escHtml(c.name || '')}')">📖 Khata</button>
+        <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openPartyKhataModal('${escJsAttr(c.mobile)}','${escJsAttr(c.name || '')}')">📖 Khata</button>
         <a href="tel:${escHtml(c.mobile)}" class="btn-sm" style="background:#0284c7;text-decoration:none;">📞 Call</a>
-        <button type="button" class="btn-sm" style="background:var(--s);" onclick="openUserWaModal('${escHtml(c.mobile)}','${escHtml(c.name || '')}')">💬 WA</button>
+        <button type="button" class="btn-sm" style="background:var(--s);" onclick="openUserWaModal('${escJsAttr(c.mobile)}','${escJsAttr(c.name || '')}')">💬 WA</button>
         <button type="button" class="btn-sm" style="background:#b45309;" onclick="setCustomerCreditLimit('${escHtml(c.mobile)}')">🚦 Limit</button>
         <button type="button" class="btn-sm" style="background:var(--p);" onclick="resetCustomerPin('${escHtml(c.mobile)}')">PIN</button>
         <button type="button" class="btn-sm" style="background:${c.blocked ? 'var(--s)' : 'var(--d)'};" onclick="toggleBlockCustomer('${escHtml(c.mobile)}', ${!c.blocked})">${c.blocked ? 'Unblock' : 'Block'}</button>
@@ -5580,7 +5590,7 @@ async function toggleOrderItemPacked(ordIdx, itemIdx) {
   if (!o || !o.items || !o.items[itemIdx]) return;
   o.items[itemIdx].packed = !o.items[itemIdx].packed;
   renderAdminOrders();
-  db.collection("orders").doc(o.id).update({ items: o.items }).catch(() => {});
+  o.updatedAtMs = Date.now(); saveAdminSnapshotToCache(); db.collection("orders").doc(o.id).update({ items: o.items, updatedAtMs: o.updatedAtMs }).catch(() => {});
 }
 
 let activePayOrdIdx = -1;
@@ -5590,15 +5600,13 @@ function updateOrderPayment(ordIdx) {
   activePayOrdIdx = ordIdx;
   const total = Number(o.totalAmt) || 0;
   const paid = Number(o.paidAmt) || 0;
-  const baki = Math.max(0, total - paid);
-  document.getElementById("payModalInfo").innerHTML = `<strong>${escHtml(o.customerName)}</strong><br>Total Bill: <strong>₹${total}</strong> | Paid: <strong style="color:var(--s);">₹${paid}</strong> | Baki: <strong style="color:var(--d);">₹${baki}</strong>`;
-  document.getElementById("payAddAmt").value = baki > 0 ? String(baki) : "";
+  const retA = Number(o.returnAmt) || 0;
+  const netBaki = Math.max(0, total - paid - retA);
+  document.getElementById("payModalInfo").innerHTML = `<strong>${escHtml(o.customerName)}</strong><br>Total Bill: <strong>₹${total}</strong>${retA > 0 ? ` | Return: <strong>-₹${retA}</strong>` : ''} | Paid: <strong style="color:var(--s);">₹${paid}</strong> | Baki: <strong style="color:var(--d);">₹${netBaki}</strong>`;
+  document.getElementById("payAddAmt").value = netBaki > 0 ? String(netBaki) : "";
   document.getElementById("payModeSel").value = "Cash";
   document.getElementById("payDateInp").value = new Date().toISOString().slice(0, 10);
   document.getElementById("payNoteInp").value = "";
-  const retA = Number(o.returnAmt) || 0;
-  const netBaki = Math.max(0, total - paid - retA);
-  document.getElementById("payAddAmt").value = netBaki > 0 ? String(netBaki) : "";
   const hist = Array.isArray(o.payments) ? o.payments : [];
   document.getElementById("payHistoryList").innerHTML = hist.length
     ? `<div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">Payment History:</div>` + hist.map((h, hi) => `<div class="list-item" style="padding:5px 0;font-size:12px;"><span>${escHtml(h.date || '')} • <strong>₹${h.amt}</strong> (${escHtml(h.mode || 'Cash')})${h.note ? ' — ' + escHtml(h.note) : ''}</span><button type="button" class="btn-sm" style="background:#0f766e;padding:3px 7px;font-size:11px;" onclick="sharePaymentReceiptImage(${ordIdx}, ${hi})">🧾 Rasid</button></div>`).join("")
@@ -5657,6 +5665,7 @@ async function recordSalesReturn(ordIdx) {
 }
 
 async function sharePaymentReceiptImage(ordIdx, payIdx) {
+  try {
   const o = orders[ordIdx];
   if (!o || !o.payments || !o.payments[payIdx]) return;
   const p = o.payments[payIdx];
@@ -5701,6 +5710,7 @@ async function sharePaymentReceiptImage(ordIdx, payIdx) {
   if (!blob) { alert("Receipt image failed."); return; }
   const file = new File([blob], `Rasid_${(o.mobile || o.customerName || 'Pay').replace(/[^a-zA-Z0-9]/g, '')}.jpg`, { type: "image/jpeg" });
   openImagePreviewModal([file], { title: "🧾 Payment Receipt (Rasid)", text: `Namaste ${o.customerName || 'Ji'}, ₹${p.amt} (${p.mode}) jama rasid attach hai.`, mobile: o.mobile || "" });
+  } catch (err) { alert("Receipt Error: " + (err && err.message ? err.message : err)); }
 }
 
 async function setOrderDueDate(ordIdx) {
@@ -5756,7 +5766,7 @@ function sendDispatchMsgWA(ordIdx) {
   }
   if (nag !== o.cartons || tr !== o.transportName) {
     o.cartons = nag; o.transportName = tr;
-    db.collection("orders").doc(o.id).update({ cartons: nag, transportName: tr }).catch(() => {});
+    o.updatedAtMs = Date.now(); saveAdminSnapshotToCache(); db.collection("orders").doc(o.id).update({ cartons: nag, transportName: tr, updatedAtMs: o.updatedAtMs }).catch(() => {});
     renderAdminOrders();
   }
   const msg = `Namaste ${o.customerName || 'Ji'},\nAapka order (${nag})${tr ? ' ' + tr + ' se' : ''} dispatch kar diya gaya hai.\nFinal Bill: ₹${o.totalAmt} (${o.totalPcs} pcs)\n\n— ${appSettings.shopName}`;
@@ -5948,8 +5958,8 @@ function renderVasooliBody() {
         </div>
       </div>
       <div style="display:flex;gap:4px;justify-content:flex-end;">
-        <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openPartyKhataModal('${escHtml(p.mobile)}','${escHtml(p.name)}')">📖 Khata</button>
-        <button type="button" class="btn-sm" style="background:#0f766e;" onclick="sharePartyStatementImage('${escHtml(p.mobile)}','${escHtml(p.name)}')">📄 Hisab</button>
+        <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openPartyKhataModal('${escJsAttr(p.mobile)}','${escJsAttr(p.name)}')">📖 Khata</button>
+        <button type="button" class="btn-sm" style="background:#0f766e;" onclick="sharePartyStatementImage('${escJsAttr(p.mobile)}','${escJsAttr(p.name)}')">📄 Hisab</button>
         ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;">📞</a>
         <button type="button" class="btn-sm" style="background:#d97706;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}?text=${encodeURIComponent(waMsg)}','_blank')">💬</button>` : ''}
       </div>
@@ -5989,6 +5999,7 @@ function openPartyKhataModal(mob, name) {
 }
 
 async function sharePartyStatementImage(mob, name) {
+  try {
   const list = getPartyOrdersList(mob, name).filter(o => getOrderBalance(o) > 0);
   if (!list.length) { alert("Is party ka koi baki bill nahi hai."); return; }
   const W = 820, rowH = 48, H = 220 + list.length * rowH + 110;
@@ -6045,6 +6056,7 @@ async function sharePartyStatementImage(mob, name) {
   if (!blob) { alert("Statement image failed."); return; }
   const file = new File([blob], `Statement_${(mob || name || 'Party').replace(/[^a-zA-Z0-9]/g, '')}.jpg`, { type: "image/jpeg" });
   openImagePreviewModal([file], { title: "📄 Payment Statement (Hisab)", text: `Namaste ${name || 'Ji'}, ${appSettings.shopName} se aapka baki hisab (₹${grandBaki}) attach hai.`, mobile: mob || "" });
+  } catch (err) { alert("Statement Error: " + (err && err.message ? err.message : err)); }
 }
 
 function exportOrdersCSV() {
@@ -6069,7 +6081,7 @@ function exportOrdersCSV() {
   const a = document.createElement("a"); a.href = url;
   a.download = `Raza_Traders_Bills_${new Date().toISOString().slice(0,10)}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
   showToast(`✓ Exported ${list.length} bills to Excel!`);
 }
 
@@ -6330,7 +6342,7 @@ async function downloadFullBackup() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
     showToast("✓ Backup downloaded!");
   } catch (e) {
     alert("Backup Error: " + e.message);
@@ -6558,7 +6570,7 @@ function exportPurchasesCSV(filterFirmId, filterMonth) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = `Supplier_Purchases_${filterMonth || 'All'}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
   showToast(`✓ Exported ${list.length} purchase bills!`);
 }
 
@@ -6663,7 +6675,7 @@ function exportGstrSalesCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = `GSTR1_Sales_${ym || 'All'}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
   showToast("✓ GSTR-1 Sales Excel downloaded!");
 }
 
@@ -6697,7 +6709,7 @@ async function downloadFirmBillsZip() {
     const a = document.createElement("a"); a.href = url;
     a.download = `RazaTraders_Bills_${new Date().toISOString().slice(0, 10)}.zip`;
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
     showToast("✓ Firm-wise Bills ZIP downloaded!");
   } catch (e) {
     alert("ZIP Error: " + e.message);
@@ -6820,6 +6832,7 @@ function openTodayTasksModal() {
 
 // 7. WHATSAPP NEW-STOCK POSTER GENERATOR (PHOTO + MODEL + RATE COLLAGE, 0 EXTRA READS)
 async function generateStockPosterImage() {
+  try {
   if (!selectedProdIds.size) { alert("Pehle Products list se 1 se 6 items select (☑) karein."); return; }
   const chosen = Array.from(selectedProdIds).slice(0, 6).map(id => products.find(p => p.id === id)).filter(Boolean);
   if (!chosen.length) return;
@@ -6853,7 +6866,7 @@ async function generateStockPosterImage() {
       const boxW = cardW - 24, boxH = 264;
       const sc = Math.min(boxW / im.width, boxH / im.height);
       const dw = im.width * sc, dh = im.height * sc;
-      ctx.drawImage(im, x + 12 + (boxW - dw) / 2, y + 12 + (boxH - dh) / 2, dw, dh);
+      safeDrawImg(ctx, im, x + 12 + (boxW - dw) / 2, y + 12 + (boxH - dh) / 2, dw, dh);
     }
     ctx.fillStyle = "#0f172a"; ctx.font = "bold 20px sans-serif";
     ctx.fillText(String(p.name || "").slice(0, 28), x + 16, y + 312);
@@ -6874,6 +6887,7 @@ async function generateStockPosterImage() {
   if (!blob) { alert("Poster image failed."); return; }
   const file = new File([blob], `NewStock_Poster_${Date.now()}.jpg`, { type: "image/jpeg" });
   openImagePreviewModal([file], { title: "🖼️ New Stock Poster", text: `${appSettings.shopName} — New Stock Arrivals!`, mobile: "" });
+  } catch (err) { alert("Poster Error: " + (err && err.message ? err.message : err)); }
 }
 
 initApp();
