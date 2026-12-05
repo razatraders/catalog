@@ -183,6 +183,15 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 .closed-banner{display:inline-block;background:#fee2e2;color:#b91c1c;border:1px solid #f87171;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px}
 .shop-order-bar{background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:8px 10px;border-radius:9px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700}
 .imp-row{border:1px solid #cbd5e1;border-radius:8px;padding:7px;margin-bottom:7px;background:#f8fafc}
+.mkt-alert-bar{background:#fff7ed;border:1px solid #fb923c;color:#9a3412;padding:7px 9px;border-radius:8px;font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.45}
+.shop-note-pill{background:#fef9c3;border:1px solid #facc15;color:#854d0e;padding:3px 7px;border-radius:5px;font-size:10px;font-weight:700;margin-top:3px;display:inline-block}
+.vn-search-list{max-height:155px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;margin-bottom:8px}
+.vn-search-item{padding:7px 9px;border-bottom:1px solid #f1f5f9;font-size:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.vn-search-item:active{background:#eff6ff}
+.rule-chip{display:inline-flex;align-items:center;gap:5px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:3px 7px;border-radius:6px;font-size:11px;font-weight:700}
+.rule-chip button{background:none;border:none;color:#7f1d1d;font-weight:800;cursor:pointer;font-size:13px;line-height:1}
+.offline-mode-on{background:#dc2626!important;animation:pulseBtn 2s infinite}
+@keyframes pulseBtn{0%,100%{opacity:1}50%{opacity:.82}}
 </style>
 </head>
 <body>
@@ -258,6 +267,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <button type="button" style="background:#7c3aed;" onclick="openVisitNoteModal()">📍 Visit</button>
     <button type="button" style="background:#0f766e;" onclick="openFieldCollectionModal()">💰 Vasooli</button>
     <button type="button" style="background:#b45309;" onclick="openFieldExpenseModal()">⛽ Kharcha</button>
+    <button type="button" id="fieldOfflineModeBtn" style="background:#475569;" onclick="toggleFieldOfflineMode()">📶 Online</button>
   </div>
   <div id="activeShopOrderBanner" class="shop-order-bar hidden">
     <span id="activeShopOrderTxt" style="flex:1;"></span>
@@ -600,6 +610,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <h3>🧑‍💼 Staff Control Panel</h3>
         <div style="display:flex;gap:4px;">
           <button type="button" class="btn-sm" style="background:#0284c7;" onclick="openShopsDirectoryModal()">🏪 Shops/Beat</button>
+          <button type="button" class="btn-sm" style="background:#64748b;" onclick="loadOlderFieldRecords()">📂 60d+</button>
           <button type="button" class="btn-sm" style="background:var(--p);" onclick="loadAdminRecords(true)">Refresh</button>
         </div>
       </div>
@@ -675,6 +686,18 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
           <div id="smTargetFieldsBox" class="hidden" style="display:flex;gap:6px;margin-bottom:8px;">
             <div style="flex:1;"><label class="compact-lbl">Monthly Target (₹)</label><input type="number" id="smMonthlyTarget" placeholder="Ex: 200000" style="margin:0;padding:6px;font-size:12px;" /></div>
             <div style="flex:1;"><label class="compact-lbl">Commission (%)</label><input type="number" step="0.1" id="smCommPct" placeholder="Ex: 2" style="margin:0;padding:6px;font-size:12px;" /></div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px;margin-bottom:8px;">
+            <label class="compact-lbl" style="color:#1e3a8a;">🔒 Permanent Assigned Areas (Tick — Khali chhodein = All Areas):</label>
+            <div id="smAreasCheckWrap" class="chk-pill-wrap" style="margin-bottom:6px;"></div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="smTodayAreaSel" style="margin:0;flex:1;padding:6px;font-size:11px;font-weight:700;"></select>
+              <button type="button" class="btn-sm" style="background:#64748b;padding:5px 8px;font-size:10px;" onclick="document.getElementById('smTodayAreaSel').value=''">Clear Today</button>
+            </div>
+            <div class="toggle-row" style="padding:5px 0 0;border:none;margin-top:4px;">
+              <span style="font-size:11px;color:#0f766e;">👑 Link as Owner's 1-Tap Market Profile (No re-login!)</span>
+              <input type="checkbox" id="smIsOwnerProfile" />
+            </div>
           </div>
           <button type="button" class="btn btn-s" id="smSaveBtn" style="padding:8px;font-size:13px;" onclick="addSalesmanAccount()">+ Save Staff Profile</button>
         </div>
@@ -1130,8 +1153,18 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <h3 style="margin-bottom:4px;">📍 Log Shop Visit</h3>
     <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Saved shop chunein ya nayi shop enter karein. GPS automatic verify hoga.</p>
     <input type="hidden" id="vnShopId" />
-    <label>Saved Shop se Chunein (Optional — 0 KB extra photo)</label>
-    <select id="vnSavedShopSel" onchange="onSelectSavedShopForVisit()" style="margin-bottom:8px;padding:7px;font-size:12px;font-weight:600;"></select>
+    <label>🔍 Saved Shop Khojein (Naam / Mobile / Area — 0 KB extra photo)</label>
+    <div id="vnLinkedShopBar" class="hidden" style="background:#dcfce7;border:1px solid #86efac;color:#166534;padding:6px 8px;border-radius:7px;font-size:11px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <span id="vnLinkedShopTxt"></span>
+      <button type="button" class="btn-sm" style="background:var(--d);padding:2px 7px;font-size:10px;" onclick="clearLinkedVisitShop()">✕</button>
+    </div>
+    <div id="vnShopQuickNoteBox" class="shop-note-pill hidden" style="margin-bottom:6px;display:block;"></div>
+    <div id="vnNearbySuggestWrap" class="hidden" style="margin-bottom:6px;"></div>
+    <div style="display:flex;gap:5px;margin-bottom:5px;">
+      <select id="vnAreaFilter" onchange="renderVisitShopSearchList()" style="margin:0;width:118px;padding:6px;font-size:11px;font-weight:700;"></select>
+      <input type="text" id="vnShopSearchInp" placeholder="Type 2+ letters or last 4 digits..." oninput="renderVisitShopSearchList()" onfocus="renderVisitShopSearchList()" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" />
+    </div>
+    <div id="vnShopSearchResults" class="vn-search-list hidden"></div>
     <div style="display:flex;gap:6px;margin-bottom:8px;">
       <input type="tel" id="vnMobile" maxlength="10" placeholder="10-Digit Mobile (Optional)" style="margin:0;flex:1;" />
       <button type="button" class="btn-sm" style="background:#0284c7;white-space:nowrap;padding:0 11px;" onclick="pickContactFor('visit')">📇 Contacts</button>
@@ -1331,9 +1364,12 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
             <button type="button" class="btn-sm" id="sdImpUsersBtn" style="background:#7c3aed;font-size:11px;" onclick="openBulkImportFromUsers()">📥 From Users</button>
             <button type="button" class="btn-sm" style="background:#64748b;font-size:11px;" onclick="document.getElementById('bulkContactFileInput').click()">📄 VCF/CSV File</button>
             <button type="button" class="btn-sm" id="sdNearbyBtn" style="background:#0f766e;font-size:11px;" onclick="toggleNearbyShopsSort()">🧭 Nearby</button>
+            <button type="button" class="btn-sm" style="background:#ea580c;font-size:11px;" onclick="findNextUnvisitedShop()">➡️ Next Shop</button>
             <button type="button" class="btn-sm" id="sdExportCsvBtn" style="background:#15803d;font-size:11px;" onclick="exportShopsDirectoryCSV()">📊 Excel</button>
           </div>
 
+          <div id="morningMarketAlertBar" class="mkt-alert-bar hidden"></div>
+          <div id="sdAssignedAreaBanner" class="hidden" style="background:#ede9fe;border:1px solid #a78bfa;color:#5b21b6;padding:6px 9px;border-radius:8px;font-size:11px;font-weight:700;margin-bottom:8px;"></div>
           <div id="beatProgressBox" style="background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:7px 9px;border-radius:8px;font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.45;"></div>
 
           <!-- ADD / EDIT SHOP FORM (COMPLETE ONBOARDING) -->
@@ -1370,21 +1406,21 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
             </div>
             <input type="text" id="sdAddress" placeholder="Full Address / Landmark (Optional — Auto-fills from Phonebook if saved)" style="margin-bottom:6px;padding:7px;font-size:12px;" />
 
-            <!-- SHOP OFF / BANDH DAY RULE -->
-            <div style="display:flex;gap:6px;margin-bottom:8px;">
-              <select id="sdOffType" onchange="onShopOffTypeChange()" style="margin:0;flex:1.2;padding:7px;font-size:12px;font-weight:600;">
-                <option value="none">🟢 7 Days Open (No Off)</option>
-                <option value="weekly">🔴 Weekly Off (1 Day/Week)</option>
-                <option value="monthly">📅 Monthly Date Off (1st, 15th...)</option>
+            <input type="text" id="sdQuickNote" placeholder="📌 Quick Shop Note (Ex: Malik 11 baje baad milta hai / Bada bhai order deta hai)" style="margin-bottom:6px;padding:7px;font-size:12px;background:#fefce8;" />
+            <!-- SHOP OFF / BANDH DAY RULE (INHERIT FROM AREA OR CUSTOM) -->
+            <div style="display:flex;gap:5px;margin-bottom:8px;flex-wrap:wrap;">
+              <select id="sdOffType" onchange="onShopOffTypeChange()" style="margin:0;flex:1.3;min-width:140px;padding:7px;font-size:12px;font-weight:600;">
+                <option value="none">🟢 Area Rule / 7 Days Open</option>
+                <option value="weekly">🔴 Weekly Off</option>
+                <option value="monthly">📅 Monthly Date Off</option>
+                <option value="nth_weekday">📆 Monthly Week+Day (Last Thu...)</option>
+              </select>
+              <select id="sdOffNth" class="hidden" style="margin:0;width:82px;padding:7px;font-size:12px;">
+                <option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="last" selected>Last</option>
               </select>
               <select id="sdOffWeekDay" class="hidden" style="margin:0;flex:1;padding:7px;font-size:12px;">
-                <option value="Sun">Sunday Off</option>
-                <option value="Mon">Monday Off</option>
-                <option value="Tue">Tuesday Off</option>
-                <option value="Wed">Wednesday Off</option>
-                <option value="Thu">Thursday Off</option>
-                <option value="Fri">Friday Off</option>
-                <option value="Sat">Saturday Off</option>
+                <option value="Sun">Sun</option><option value="Mon">Mon</option><option value="Tue">Tue</option>
+                <option value="Wed">Wed</option><option value="Thu" selected>Thu</option><option value="Fri">Fri</option><option value="Sat">Sat</option>
               </select>
               <input type="number" id="sdOffMonthDate" class="hidden" min="1" max="31" placeholder="Date (Ex: 1)" style="margin:0;flex:1;padding:7px;font-size:12px;" />
             </div>
@@ -1499,40 +1535,46 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   </div>
 </div>
 
-<!-- AREA / MARKET MASTER MODAL (OFF-DAY & HAAT DAY PER AREA) -->
+<!-- AREA / MARKET MASTER MODAL (EDIT + MULTI OFF RULES + LAST THURSDAY + MULTI HAAT DAYS) -->
 <div id="areaMasterModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('areaMasterModal')">
   <div class="modal">
     <h3 style="margin-bottom:6px;">🗺️ Area / Market Master</h3>
-    <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Ek baar Area aur uska Bandh din (jaise Jharigaon — Monthly 1st Off) ya Weekly Haat Day save kar dein.</p>
+    <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Area ka Bandh din (Weekly, Monthly Date ya Last Thursday — 1 se zyada rules) aur 1 ya 2 Haat din set/edit karein.</p>
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:9px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong id="amFormTitle" style="font-size:12px;color:var(--p);">+ Add New Area</strong>
+        <button type="button" id="amCancelEditBtn" class="btn-sm hidden" style="background:#6b7280;padding:2px 7px;font-size:10px;" onclick="resetAreaMasterForm()">Cancel</button>
+      </div>
+      <input type="hidden" id="amEditId" />
       <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <input type="text" id="amName" placeholder="Area Name (Ex: Jharigaon / Raighar) *" style="margin:0;flex:1.3;padding:6px;font-size:12px;" />
+        <input type="text" id="amName" placeholder="Area Name (Ex: Dodra / Jharigaon) *" style="margin:0;flex:1.3;padding:6px;font-size:12px;" />
         <select id="amBeatDay" style="margin:0;flex:1;padding:6px;font-size:12px;">
           <option value="Any">Beat: Any</option>
           <option value="Mon">Mon</option><option value="Tue">Tue</option><option value="Wed">Wed</option>
           <option value="Thu">Thu</option><option value="Fri">Fri</option><option value="Sat">Sat</option><option value="Sun">Sun</option>
         </select>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <select id="amOffType" onchange="onAreaOffTypeChange()" style="margin:0;flex:1.2;padding:6px;font-size:12px;">
-          <option value="none">7 Days Open</option>
+      <label class="compact-lbl">🔴 Bandh / Off Rules (1 ya 2-3 Rules Jod Sakte Hain):</label>
+      <div style="display:flex;gap:4px;margin-bottom:5px;flex-wrap:wrap;">
+        <select id="amOffType" onchange="onAreaOffTypeChange()" style="margin:0;flex:1.2;min-width:118px;padding:6px;font-size:11px;font-weight:600;">
           <option value="weekly">Weekly Off</option>
-          <option value="monthly">Monthly Date Off</option>
+          <option value="monthly">Monthly Date</option>
+          <option value="nth_weekday">Monthly Week+Day</option>
         </select>
-        <select id="amOffWeekDay" class="hidden" style="margin:0;flex:1;padding:6px;font-size:12px;">
-          <option value="Sun">Sunday Off</option><option value="Mon">Monday Off</option><option value="Tue">Tuesday Off</option>
-          <option value="Wed">Wednesday Off</option><option value="Thu">Thursday Off</option><option value="Fri">Friday Off</option><option value="Sat">Saturday Off</option>
+        <select id="amOffNth" class="hidden" style="margin:0;width:72px;padding:6px;font-size:11px;">
+          <option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="last" selected>Last</option>
         </select>
-        <input type="number" id="amOffMonthDate" class="hidden" min="1" max="31" placeholder="Date (Ex: 1)" style="margin:0;flex:1;padding:6px;font-size:12px;" />
+        <select id="amOffWeekDay" style="margin:0;flex:1;min-width:74px;padding:6px;font-size:11px;">
+          <option value="Sun">Sun</option><option value="Mon">Mon</option><option value="Tue">Tue</option>
+          <option value="Wed">Wed</option><option value="Thu" selected>Thu</option><option value="Fri">Fri</option><option value="Sat">Sat</option>
+        </select>
+        <input type="number" id="amOffMonthDate" class="hidden" min="1" max="31" placeholder="Date (1)" style="margin:0;width:76px;padding:6px;font-size:11px;" />
+        <button type="button" class="btn-sm" style="background:#dc2626;padding:5px 9px;font-size:11px;" onclick="addAreaOffRuleChip()">+ Add</button>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <select id="amHaatDay" style="margin:0;flex:1;padding:6px;font-size:12px;">
-          <option value="">Weekly Haat Day (Optional)</option>
-          <option value="Mon">Haat: Monday</option><option value="Tue">Haat: Tuesday</option><option value="Wed">Haat: Wednesday</option>
-          <option value="Thu">Haat: Thursday</option><option value="Fri">Haat: Friday</option><option value="Sat">Haat: Saturday</option><option value="Sun">Haat: Sunday</option>
-        </select>
-        <button type="button" class="btn-sm" style="background:var(--s);padding:0 14px;" onclick="saveAreaMasterEntry()">+ Save Area</button>
-      </div>
+      <div id="amOffRulesWrap" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;"></div>
+      <label class="compact-lbl">⛺ Weekly Haat / Bazaar Days (1 ya 2 Din Tick Karein):</label>
+      <div id="amHaatChecksWrap" class="chk-pill-wrap" style="margin-bottom:8px;"></div>
+      <button type="button" class="btn btn-s" id="amSaveBtn" style="padding:8px;font-size:13px;" onclick="saveAreaMasterEntry()">+ Save Area</button>
     </div>
     <div id="areaMasterListBody"></div>
     <button type="button" class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('areaMasterModal')">Close</button>
@@ -1545,9 +1587,9 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <h3 id="biModalTitle" style="margin-bottom:4px;">📇 Bulk Upload Shops</h3>
     <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Ghar baithe Area/Beat set karke bulk upload karein (GPS abhi add nahi hoga — dukaan par pahunchte hi 1 tap mein Perfect GPS save hoga).</p>
     <div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:8px;margin-bottom:8px;">
-      <div style="font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:5px;">Default Settings for All Imported Shops:</div>
+      <div style="font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:5px;">Default Area (Optional — Sab Alag Ho Toh Khali Chhodein):</div>
       <div style="display:flex;gap:5px;margin-bottom:5px;">
-        <input type="text" id="biDefArea" list="sdAreaDatalist" placeholder="Default Area / Market *" style="margin:0;flex:1.2;padding:6px;font-size:12px;" />
+        <select id="biDefAreaSel" onchange="onBulkDefAreaChange()" style="margin:0;flex:1.3;padding:6px;font-size:12px;font-weight:700;"></select>
         <select id="biDefBeat" style="margin:0;flex:1;padding:6px;font-size:12px;">
           <option value="Any">Beat: Any</option>
           <option value="Mon">Mon</option><option value="Tue">Tue</option><option value="Wed">Wed</option>
@@ -1584,6 +1626,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   <div class="modal">
     <h3 style="margin-bottom:6px;">🕒 Daily Duty &amp; Travel</h3>
     <div id="dutyTargetMeterBox" class="hidden" style="background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:8px 10px;margin-bottom:8px;font-size:12px;"></div>
+    <div id="dutySkippedBox" class="hidden" style="background:#fff7ed;border:1px solid #fb923c;color:#9a3412;padding:7px 9px;border-radius:8px;font-size:11px;margin-bottom:8px;line-height:1.4;"></div>
     <div id="dutyStatusCard" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:10px;margin-bottom:10px;font-size:12px;"></div>
     <div id="dutyGpsBlockWarn" class="gps-block-box hidden">⚠️ Phone Location OFF hai! Pehle phone ka Location ON karein, phir dobara try karein.</div>
     <div id="dutyActionForm">
@@ -1719,6 +1762,24 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <input type="text" id="advNoteInp" placeholder="Ex: Tour petrol advance / Cash advance" />
     <button type="button" class="btn btn-s" onclick="saveStaffAdvanceEntry()">Save Advance</button>
     <button type="button" class="btn btn-o" style="margin-top:8px;" onclick="closeActiveModal('tourAdvanceModal')">Close</button>
+  </div>
+</div>
+
+<!-- 2-SECOND QUICK VISIT MODAL -->
+<div id="quickVisitModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('quickVisitModal')">
+  <div class="modal">
+    <h3 id="qvShopTitle" style="margin-bottom:4px;">⚡ Quick Visit</h3>
+    <p style="font-size:11px;color:var(--m);margin-bottom:10px;">1 tap mein tag chunein — GPS verify hokar turant save ho jayega:</p>
+    <input type="hidden" id="qvShopId" />
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;">
+      <button type="button" class="btn" style="background:#7c3aed;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Catalogue Shown')">📖 Catalogue Shown</button>
+      <button type="button" class="btn" style="background:#0284c7;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Stock Full')">📦 Stock Full</button>
+      <button type="button" class="btn" style="background:#d97706;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Owner Absent')">🚪 Owner Absent</button>
+      <button type="button" class="btn" style="background:#16a34a;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Next Week Order')">📅 Next Week Order</button>
+      <button type="button" class="btn" style="background:#0f766e;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Payment Promised')">💰 Payment Promised</button>
+      <button type="button" class="btn" style="background:#dc2626;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Rate Issue')">🏷️ Rate Issue</button>
+    </div>
+    <button type="button" class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('quickVisitModal')">Cancel</button>
   </div>
 </div>
 
@@ -1941,6 +2002,11 @@ function bumpCatalogMeta(targetKey) {
   appSettings = { ...appSettings, ...upd };
   db.collection("settings").doc("config").set(upd, { merge: true }).catch(() => {});
 }
+function bumpFieldMeta() {
+  const now = Date.now();
+  appSettings.lastFieldUpdate = now;
+  db.collection("settings").doc("config").set({ lastFieldUpdate: now }, { merge: true }).catch(() => {});
+}
 
 let appSettings = {
   shopName: "Raza Traders", whatsapp: "", adminPin: "7860",
@@ -1949,7 +2015,7 @@ let appSettings = {
 };
 
 // --- SMART BACK BUTTON & DOUBLE-BACK TO EXIT ---
-const ALL_MODAL_IDS = ["zoomModal","billPreviewModal","areaMasterModal","bulkImportShopsModal","shopHistoryModal","partyRateModal","sampleIssueModal","tourAdvanceModal","shopsDirModal","fieldDutyModal","fieldCollectionModal","adminFieldHubModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
+const ALL_MODAL_IDS = ["zoomModal","billPreviewModal","quickVisitModal","areaMasterModal","bulkImportShopsModal","shopHistoryModal","partyRateModal","sampleIssueModal","tourAdvanceModal","shopsDirModal","fieldDutyModal","fieldCollectionModal","adminFieldHubModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
 let lastBackPressMs = 0;
 let photoZoomLevel = 1;
 
@@ -2401,6 +2467,9 @@ async function loadAdminRecords(forceFull) {
     renderAdminOrders();
     renderAdminCustomers();
 
+    // Master Sync Check: if nothing changed since last sync, 0 Firestore reads!
+    const srvFieldUpd = Number(appSettings.lastFieldUpdate) || 0;
+    if (srvFieldUpd > 0 && srvFieldUpd <= (cached.lastSyncMs || 0)) return;
     // Delta Sync: fetch ONLY records changed since lastSyncMs!
     const safeSince = Math.max(0, (cached.lastSyncMs || 0) - 20000);
     try {
@@ -2470,11 +2539,11 @@ async function loadAdminRecords(forceFull) {
   try {
     const [pSnap, eSnap, vSnap, shSnap, atSnap, colSnap, smSnap, adSnap, rcSnap] = await Promise.all([
       db.collection("purchases").get().catch(() => ({ docs: [] })),
-      db.collection("expenses").get().catch(() => ({ docs: [] })),
-      db.collection("visits").get().catch(() => ({ docs: [] })),
+      db.collection("expenses").where("updatedAtMs", ">=", Date.now() - 60 * 86400000).get().catch(() => db.collection("expenses").get().catch(() => ({ docs: [] }))),
+      db.collection("visits").where("updatedAtMs", ">=", Date.now() - 60 * 86400000).get().catch(() => db.collection("visits").get().catch(() => ({ docs: [] }))),
       db.collection("shops").get().catch(() => ({ docs: [] })),
-      db.collection("attendance").get().catch(() => ({ docs: [] })),
-      db.collection("collections").get().catch(() => ({ docs: [] })),
+      db.collection("attendance").where("updatedAtMs", ">=", Date.now() - 60 * 86400000).get().catch(() => db.collection("attendance").get().catch(() => ({ docs: [] }))),
+      db.collection("collections").where("updatedAtMs", ">=", Date.now() - 60 * 86400000).get().catch(() => db.collection("collections").get().catch(() => ({ docs: [] }))),
       db.collection("samples").get().catch(() => ({ docs: [] })),
       db.collection("advances").get().catch(() => ({ docs: [] })),
       db.collection("rateCards").get().catch(() => ({ docs: [] }))
@@ -2974,14 +3043,66 @@ function enterSalesmanMode(name) {
   openFieldCatalogView(`Salesman: ${activeSalesmanName}`);
 }
 
+let fieldOfflineMode = localStorage.getItem("rt_field_offline_mode") === "1";
+
+function toggleFieldOfflineMode() {
+  fieldOfflineMode = !fieldOfflineMode;
+  try { localStorage.setItem("rt_field_offline_mode", fieldOfflineMode ? "1" : "0"); } catch (e) {}
+  updateFieldOfflineModeBtnUI();
+  showToast(fieldOfflineMode ? "📶 Offline Queue ON (Save locally, 0 wait!)" : "🌐 Online Mode ON");
+}
+
+function updateFieldOfflineModeBtnUI() {
+  const b = document.getElementById("fieldOfflineModeBtn");
+  if (!b) return;
+  b.classList.toggle("offline-mode-on", fieldOfflineMode);
+  b.innerText = fieldOfflineMode ? "📶 Offline Queue" : "🌐 Online";
+}
+
+function isFieldOfflinePreferred() {
+  return !navigator.onLine || (isFieldOrderMode() && fieldOfflineMode);
+}
+
+function saveFieldCartDraft() {
+  if (!isFieldOrderMode()) return;
+  try {
+    localStorage.setItem("rt_field_cart_draft", JSON.stringify({
+      cart, cartRateOverrides, cartItemRemarks, pendingShopOrder, savedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function restoreFieldCartDraft() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("rt_field_cart_draft") || "null");
+    if (!raw || !raw.cart) return;
+    if (Date.now() - (raw.savedAt || 0) > 24 * 3600000) return;
+    cart = raw.cart || {};
+    cartRateOverrides = raw.cartRateOverrides || {};
+    cartItemRemarks = raw.cartItemRemarks || {};
+    if (raw.pendingShopOrder) pendingShopOrder = raw.pendingShopOrder;
+    updateActiveShopOrderBanner();
+  } catch (e) {}
+}
+
+function clearFieldCartDraft() {
+  try { localStorage.removeItem("rt_field_cart_draft"); } catch (e) {}
+}
+
+function getOwnerLinkedSalesmanProfile() {
+  return (appSettings.salesmen || []).find(s => s.isOwnerProfile === true) || null;
+}
+
 function enterMarketOrderMode() {
   isMarketOrderMode = true;
   isSalesmanMode = false;
-  activeSalesmanName = "Owner (Market)";
-  openFieldCatalogView("Market Order Mode");
+  const linked = getOwnerLinkedSalesmanProfile();
+  activeSalesmanName = linked ? linked.name : "Owner (Market)";
+  openFieldCatalogView(linked ? `Owner Field (${linked.name})` : "Market Order Mode");
 }
 
 function exitMarketOrderMode() {
+  saveFieldCartDraft();
   isMarketOrderMode = false;
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
   document.getElementById("customerView").classList.add("hidden");
@@ -3000,6 +3121,7 @@ function openFieldCatalogView(subTitle) {
   activeMobile = "";
   activeCustName = "";
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
+  restoreFieldCartDraft();
   activeFilters = {}; newOnlyFilter = false;
   unlockedCatIds = new Set(categories.map(c => c.id));
   const savedFieldCatId = localStorage.getItem("rt_last_cat_id");
@@ -3018,9 +3140,56 @@ function openFieldCatalogView(subTitle) {
   document.getElementById("backToAdminBtn").classList.toggle("hidden", !isMarketOrderMode);
   document.getElementById("logoutBtn").classList.remove("hidden");
   document.getElementById("customerView").classList.remove("hidden");
+  updateFieldOfflineModeBtnUI();
   updateOfflineOrdersBanner();
   loadFieldForceData().then(() => updateFieldDutyBtnUI()).catch(() => {});
   updateFilterBtnUI(); renderInlineAd(); renderCatPills(); renderCustomerProducts(); updateCartBar();
+}
+
+function getAllowedAreasForActiveSalesman() {
+  if (!isSalesmanMode) return null;
+  const sm = getCurrentSalesmanProfile();
+  if (!sm) return null;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (sm.todayArea && sm.todayAreaDate === todayIso) return [sm.todayArea.trim().toLowerCase()];
+  if (Array.isArray(sm.assignedAreas) && sm.assignedAreas.length) {
+    return sm.assignedAreas.map(a => String(a).trim().toLowerCase()).filter(Boolean);
+  }
+  return null;
+}
+
+function getAllowedAreasDisplayLabel() {
+  if (!isSalesmanMode) return "";
+  const sm = getCurrentSalesmanProfile();
+  if (!sm) return "";
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (sm.todayArea && sm.todayAreaDate === todayIso) return `Today's Assigned Area: ${sm.todayArea}`;
+  if (Array.isArray(sm.assignedAreas) && sm.assignedAreas.length) return `Assigned Areas: ${sm.assignedAreas.join(", ")}`;
+  return "";
+}
+
+function isShopAllowedForActiveSalesman(shop) {
+  const allowed = getAllowedAreasForActiveSalesman();
+  if (!allowed) return true;
+  if (!shop) return false;
+  return allowed.includes(String(shop.market || "").trim().toLowerCase());
+}
+
+function renderSalesmanAreaPickers(checkedAreas, todayArea) {
+  const areas = getAllAreaNames();
+  const cSet = new Set((checkedAreas || []).map(x => String(x).trim().toLowerCase()));
+  const wrap = document.getElementById("smAreasCheckWrap");
+  if (wrap) {
+    wrap.innerHTML = areas.length ? areas.map(a => {
+      const isC = cSet.has(a.toLowerCase());
+      return `<label class="chk-pill ${isC ? 'checked' : ''}"><input type="checkbox" class="sm-area-chk" value="${escHtml(a)}" ${isC ? 'checked' : ''} onchange="this.parentElement.classList.toggle('checked',this.checked)" />${escHtml(a)}</label>`;
+    }).join("") : `<span style="font-size:10px;color:var(--m);">Pehle Shops → Areas mein areas add karein</span>`;
+  }
+  const tSel = document.getElementById("smTodayAreaSel");
+  if (tSel) {
+    tSel.innerHTML = `<option value="">📅 Today's Tour Area (Optional Override)</option>` + areas.map(a => `<option value="${escHtml(a)}">Today Only: ${escHtml(a)}</option>`).join("");
+    if (todayArea) tSel.value = todayArea;
+  }
 }
 
 function resetSalesmanForm() {
@@ -3037,6 +3206,8 @@ function resetSalesmanForm() {
   setV("smCommPct", "");
   const chk = document.getElementById("smTargetActive");
   if (chk) chk.checked = false;
+  const ownChk = document.getElementById("smIsOwnerProfile");
+  if (ownChk) ownChk.checked = false;
   const tBox = document.getElementById("smTargetFieldsBox");
   if (tBox) tBox.classList.add("hidden");
   const title = document.getElementById("smFormTitle");
@@ -3045,11 +3216,13 @@ function resetSalesmanForm() {
   if (btn) btn.innerText = "+ Save Staff Profile";
   const cBtn = document.getElementById("smCancelEditBtn");
   if (cBtn) cBtn.classList.add("hidden");
+  renderSalesmanAreaPickers([], "");
 }
 
 function editSalesmanAccount(id) {
   const s = (appSettings.salesmen || []).find(x => x.id === id);
   if (!s) return;
+  const todayIso = new Date().toISOString().slice(0, 10);
   document.getElementById("editSalesmanId").value = s.id;
   document.getElementById("newSalesmanName").value = s.name || "";
   document.getElementById("newSalesmanPin").value = s.pin || "";
@@ -3063,10 +3236,29 @@ function editSalesmanAccount(id) {
   document.getElementById("smTargetFieldsBox").classList.toggle("hidden", !tOn);
   document.getElementById("smMonthlyTarget").value = s.monthlyTarget || "";
   document.getElementById("smCommPct").value = s.commissionPct || "";
+  const ownChk = document.getElementById("smIsOwnerProfile");
+  if (ownChk) ownChk.checked = s.isOwnerProfile === true;
+  renderSalesmanAreaPickers(s.assignedAreas || [], s.todayAreaDate === todayIso ? (s.todayArea || "") : "");
   document.getElementById("smFormTitle").innerText = `Edit Profile: ${s.name}`;
   document.getElementById("smSaveBtn").innerText = "Update Staff Profile";
   document.getElementById("smCancelEditBtn").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function quickAssignTodayAreaToStaff(staffId) {
+  const list = Array.isArray(appSettings.salesmen) ? [...appSettings.salesmen] : [];
+  const s = list.find(x => x.id === staffId);
+  if (!s) return;
+  const areas = getAllAreaNames();
+  const inp = prompt(`Set Today's Tour Area for "${s.name}" (Leave blank to clear):\nAvailable: ${areas.join(", ")}`, s.todayArea || "");
+  if (inp === null) return;
+  const val = inp.trim();
+  s.todayArea = val;
+  s.todayAreaDate = val ? new Date().toISOString().slice(0, 10) : "";
+  await db.collection("settings").doc("config").set({ salesmen: list }, { merge: true });
+  appSettings.salesmen = list;
+  renderAdminSalesmen();
+  showToast(val ? `✓ Today's Area for ${s.name}: ${val}` : `✓ Today's Area cleared`);
 }
 
 async function addSalesmanAccount() {
@@ -3076,6 +3268,11 @@ async function addSalesmanAccount() {
   if (!name || pin.length !== 4) { alert("Enter Staff Name and exact 4-digit PIN."); return; }
   const list = Array.isArray(appSettings.salesmen) ? [...appSettings.salesmen] : [];
   if (list.some(s => String(s.pin) === pin && s.id !== editId)) { alert("This 4-digit PIN is already used by another staff member."); return; }
+
+  const assignedAreas = Array.from(document.querySelectorAll(".sm-area-chk:checked")).map(c => c.value);
+  const todayArea = (document.getElementById("smTodayAreaSel") || {}).value || "";
+  const isOwnerProfile = !!(document.getElementById("smIsOwnerProfile") && document.getElementById("smIsOwnerProfile").checked);
+  if (isOwnerProfile) list.forEach(x => { x.isOwnerProfile = false; });
 
   const profile = {
     id: editId || ("sm_" + Date.now()),
@@ -3087,7 +3284,9 @@ async function addSalesmanAccount() {
     maxDiscPct: Number((document.getElementById("smMaxDiscPct") || {}).value) || 0,
     targetActive: !!(document.getElementById("smTargetActive") && document.getElementById("smTargetActive").checked),
     monthlyTarget: Number((document.getElementById("smMonthlyTarget") || {}).value) || 0,
-    commissionPct: Number((document.getElementById("smCommPct") || {}).value) || 0
+    commissionPct: Number((document.getElementById("smCommPct") || {}).value) || 0,
+    assignedAreas, todayArea, todayAreaDate: todayArea ? new Date().toISOString().slice(0, 10) : "",
+    isOwnerProfile
   };
   if (editId) {
     const idx = list.findIndex(x => x.id === editId);
@@ -3116,16 +3315,24 @@ function renderAdminSalesmen() {
   const el = document.getElementById("adminSalesmenList");
   if (!el) return;
   const list = appSettings.salesmen || [];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  renderSalesmanAreaPickers([], "");
   el.innerHTML = list.length ? list.map(s => {
     const salStr = s.salaryAmt ? `₹${s.salaryAmt}/${s.salaryType === 'daily' ? 'day' : 'mo'}` : 'Not set';
-    const tgtStr = s.targetActive ? `<span class="badge badge-grn">🎯 Target ₹${s.monthlyTarget || 0} (${s.commissionPct || 0}%)</span>` : `<span class="badge badge-gray">🎯 Target OFF (New Staff)</span>`;
+    const tgtStr = s.targetActive ? `<span class="badge badge-grn">🎯 Target ₹${s.monthlyTarget || 0} (${s.commissionPct || 0}%)</span>` : `<span class="badge badge-gray">🎯 Target OFF</span>`;
+    const ownBadge = s.isOwnerProfile ? `<span class="badge badge-org">👑 Owner 1-Tap</span>` : "";
+    const areaTxt = (s.todayArea && s.todayAreaDate === todayIso)
+      ? `<span class="badge badge-red">📅 Today: ${escHtml(s.todayArea)}</span>`
+      : ((Array.isArray(s.assignedAreas) && s.assignedAreas.length) ? `<span class="badge">🔒 Areas: ${escHtml(s.assignedAreas.join(", "))}</span>` : `<span class="badge badge-gray">All Areas</span>`);
     return `<div class="ord-card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
         <div>
-          <strong>🧑‍💼 ${escHtml(s.name)}</strong> <span class="badge badge-pur">PIN: ${escHtml(s.pin)}</span> ${tgtStr}
-          <div style="font-size:11px;color:#475569;margin-top:3px;">Salary: <strong>${salStr}</strong> • Petrol: <strong>₹${s.petrolPerKm || 0}/km</strong> • Cycle: <strong>${s.settleDays || 15}d</strong> • Rate Guard: <strong>${s.maxDiscPct || 0}%</strong></div>
+          <strong>🧑‍💼 ${escHtml(s.name)}</strong> <span class="badge badge-pur">PIN: ${escHtml(s.pin)}</span> ${ownBadge} ${tgtStr}
+          <div style="margin-top:3px;">${areaTxt}</div>
+          <div style="font-size:11px;color:#475569;margin-top:3px;">Salary: <strong>${salStr}</strong> • Petrol: <strong>₹${s.petrolPerKm || 0}/km</strong> • Cycle: <strong>${s.settleDays || 15}d</strong> • Guard: <strong>${s.maxDiscPct || 0}%</strong></div>
         </div>
-        <div style="display:flex;gap:4px;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="btn-sm" style="background:#0f766e;padding:3px 7px;" onclick="quickAssignTodayAreaToStaff('${escHtml(s.id)}')">📅 Today Area</button>
           <button type="button" class="btn-sm" style="background:var(--p);padding:3px 7px;" onclick="editSalesmanAccount('${escHtml(s.id)}')">Edit</button>
           <button type="button" class="btn-sm" style="background:var(--d);padding:3px 7px;" onclick="deleteSalesmanAccount('${escHtml(s.id)}')">Del</button>
         </div>
@@ -3360,12 +3567,12 @@ function renderCustomerProducts() {
   }).join("");
 }
 
-function stepQty(id, nq, moq) { if (nq < moq) delete cart[id]; else cart[id] = nq; saveCustomerCart(); renderCustomerProducts(); updateCartBar(); }
+function stepQty(id, nq, moq) { if (nq < moq) delete cart[id]; else cart[id] = nq; if (isFieldOrderMode()) saveFieldCartDraft(); else saveCustomerCart(); renderCustomerProducts(); updateCartBar(); }
 function manualQty(id, rv, moq) {
   const v = parseInt(rv, 10);
   if (isNaN(v) || v <= 0) delete cart[id];
   else cart[id] = appSettings.strictSet !== false ? Math.max(moq, Math.ceil(v / moq) * moq) : Math.max(moq, v);
-  saveCustomerCart(); renderCustomerProducts(); updateCartBar();
+  if (isFieldOrderMode()) saveFieldCartDraft(); else saveCustomerCart(); renderCustomerProducts(); updateCartBar();
 }
 
 function clearCustomerCart() {
@@ -3657,6 +3864,13 @@ function getOrderBalance(o) {
 function getPartyTotalBakiByMobile(mob, excludeOrderId) {
   const m = String(mob || "").replace(/\D/g, "");
   if (m.length !== 10) return 0;
+  if (isSalesmanMode) {
+    const allowed = getAllowedAreasForActiveSalesman();
+    if (allowed) {
+      const sh = shops.find(s => String(s.mobile || "").replace(/\D/g, "") === m);
+      if (sh && !allowed.includes(String(sh.market || "").trim().toLowerCase())) return 0;
+    }
+  }
   let b = 0;
   orders.forEach(o => {
     if (excludeOrderId && o.id === excludeOrderId) return;
@@ -3963,7 +4177,7 @@ async function sendCustomerOrder() {
   };
 
   let savedOffline = false;
-  if (isField && !navigator.onLine) {
+  if (isField && isFieldOfflinePreferred()) {
     const q = getPendingOfflineOrders();
     const offObj = { ...newOrdData, _offlineSavedAt: Date.now() };
     delete offObj.createdAt;
@@ -3977,6 +4191,7 @@ async function sendCustomerOrder() {
         writes.push(db.collection("customers").doc(mob).set({ mobile: mob, name: cName, lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }));
       }
       const [oRef] = await Promise.all(writes);
+    bumpFieldMeta();
       if (customerPastOrders !== null) {
         customerPastOrders.unshift({ id: oRef.id, ...newOrdData, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } });
       }
@@ -3995,7 +4210,7 @@ async function sendCustomerOrder() {
   }
 
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
-  if (!isField) saveCustomerCart();
+  if (isField) clearFieldCartDraft(); else saveCustomerCart();
   document.getElementById("custVoucherInput").value = ""; document.getElementById("voucherMsg").innerText = ""; document.getElementById("custRemark").value = "";
   closeCartModal(); renderCustomerProducts(); updateCartBar();
   btn.innerText = isField ? "Save Market Order" : "Place Order & Notify on WhatsApp"; btn.disabled = false;
@@ -5546,9 +5761,15 @@ function compressFileToBase64(file, maxW, quality) {
       const img = new Image();
       img.onload = () => {
         const c = document.createElement("canvas"), s = Math.min(1, maxW / img.width);
-        c.width = img.width * s; c.height = img.height * s;
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL("image/jpeg", quality || 0.7));
+        const q = quality || 0.68;
+        let out = "";
+        try {
+          const wp = c.toDataURL("image/webp", q);
+          if (wp && wp.startsWith("data:image/webp")) out = wp;
+        } catch (e) {}
+        resolve(out || c.toDataURL("image/jpeg", q));
       };
       img.src = ev.target.result;
     };
@@ -7259,50 +7480,122 @@ function makeGoogleMapsUrl(lat, lng) {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
+function findDuplicateShop(mobile, shopName, market, excludeId) {
+  const m = String(mobile || "").replace(/\D/g, "");
+  if (m.length === 10) {
+    const byMob = shops.find(s => s.id !== excludeId && (String(s.mobile || "").replace(/\D/g, "") === m || String(s.mobile2 || "").replace(/\D/g, "") === m));
+    if (byMob) return { shop: byMob, reason: `Mobile ${m} already saved under "${byMob.shopName}" (${byMob.market || ''})` };
+  }
+  const nm = String(shopName || "").trim().toLowerCase();
+  const mk = String(market || "").trim().toLowerCase();
+  if (nm && mk) {
+    const byNm = shops.find(s => s.id !== excludeId && String(s.shopName || "").trim().toLowerCase() === nm && String(s.market || "").trim().toLowerCase() === mk);
+    if (byNm) return { shop: byNm, reason: `"${byNm.shopName}" (${byNm.market}) pehle se saved hai` };
+  }
+  return null;
+}
+
 function openVisitNoteModal(prefillShopId) {
   tempVisitPhoto = ""; tempVisitGps = null; selectedVisitTags.clear(); clearVisitVoiceNote();
   const gb = document.getElementById("vnGpsBlockWarn"); if (gb) gb.classList.add("hidden");
-  document.getElementById("vnShopId").value = "";
+  clearLinkedVisitShop(true);
   document.getElementById("vnMobile").value = "";
   document.getElementById("vnShopName").value = "";
   document.getElementById("vnMarket").value = "";
-  document.getElementById("vnBeatDay").value = getTodayBeatCode() === "Sun" ? "" : getTodayBeatCode();
+  document.getElementById("vnBeatDay").value = getTodayBeatCode();
   document.getElementById("vnRemark").value = "";
   document.getElementById("vnFollowDate").value = "";
   document.getElementById("vnPhotoFile").value = "";
   document.getElementById("vnPhotoPreview").classList.add("hidden");
-  document.getElementById("vnSaveToDirChk").checked = true;
-  document.getElementById("vnSaveToDirRow").classList.remove("hidden");
+  document.getElementById("vnShopSearchInp").value = "";
+  document.getElementById("vnShopSearchResults").classList.add("hidden");
+  document.getElementById("vnNearbySuggestWrap").classList.add("hidden");
   document.querySelectorAll("#vnQuickTagsWrap .qtag-chip").forEach(b => b.classList.remove("active"));
   document.getElementById("vnGpsStatus").innerText = "📍 GPS: Detecting...";
 
-  const sel = document.getElementById("vnSavedShopSel");
-  const sortedShops = [...shops].sort((a, b) => String(a.shopName || "").localeCompare(String(b.shopName || "")));
-  sel.innerHTML = `<option value="">-- New Shop (Type Below) --</option>` + sortedShops.map(s => `<option value="${escHtml(s.id)}">${escHtml(s.shopName)}${s.market ? ' (' + escHtml(s.market) + ')' : ''}</option>`).join("");
-  if (prefillShopId) {
-    sel.value = prefillShopId;
-    onSelectSavedShopForVisit();
-  }
+  const allowedShops = shops.filter(isShopAllowedForActiveSalesman);
+  const areaList = Array.from(new Set(allowedShops.map(s => (s.market || "").trim()).filter(Boolean))).sort();
+  const af = document.getElementById("vnAreaFilter");
+  if (af) af.innerHTML = `<option value="ALL">All Areas (${areaList.length})</option>` + areaList.map(a => `<option value="${escHtml(a)}">${escHtml(a)}</option>`).join("");
+
+  if (prefillShopId) selectSavedShopForVisitById(prefillShopId);
   openTrackedModal("visitNoteModal");
   captureVisitGps();
 }
 
-function onSelectSavedShopForVisit() {
-  const sid = document.getElementById("vnSavedShopSel").value;
-  document.getElementById("vnShopId").value = sid;
-  if (!sid) {
-    document.getElementById("vnSaveToDirRow").classList.remove("hidden");
-    return;
-  }
+function selectSavedShopForVisitById(sid) {
   const s = shops.find(x => x.id === sid);
   if (!s) return;
+  document.getElementById("vnShopId").value = s.id;
   document.getElementById("vnShopName").value = s.shopName || "";
   document.getElementById("vnMobile").value = s.mobile || "";
   document.getElementById("vnMarket").value = s.market || "";
   if (s.beatDay && s.beatDay !== "Any") document.getElementById("vnBeatDay").value = s.beatDay;
   document.getElementById("vnSaveToDirChk").checked = false;
   document.getElementById("vnSaveToDirRow").classList.add("hidden");
+  document.getElementById("vnShopSearchResults").classList.add("hidden");
+  document.getElementById("vnShopSearchInp").value = s.shopName || "";
+  const lb = document.getElementById("vnLinkedShopBar");
+  const lt = document.getElementById("vnLinkedShopTxt");
+  if (lb && lt) {
+    lt.innerText = `✅ Linked: ${s.shopName} (${s.market || '-'})`;
+    lb.classList.remove("hidden");
+  }
+  const nb = document.getElementById("vnShopQuickNoteBox");
+  if (nb) {
+    if (s.quickNote) { nb.innerText = "📌 Note: " + s.quickNote; nb.classList.remove("hidden"); }
+    else nb.classList.add("hidden");
+  }
   updateVisitGpsBadge();
+}
+
+function clearLinkedVisitShop(silent) {
+  document.getElementById("vnShopId").value = "";
+  document.getElementById("vnSaveToDirChk").checked = true;
+  document.getElementById("vnSaveToDirRow").classList.remove("hidden");
+  const lb = document.getElementById("vnLinkedShopBar"); if (lb) lb.classList.add("hidden");
+  const nb = document.getElementById("vnShopQuickNoteBox"); if (nb) nb.classList.add("hidden");
+  if (!silent) {
+    document.getElementById("vnShopSearchInp").value = "";
+    document.getElementById("vnShopName").value = "";
+    document.getElementById("vnMobile").value = "";
+    document.getElementById("vnMarket").value = "";
+  }
+}
+
+function renderVisitShopSearchList() {
+  const q = (document.getElementById("vnShopSearchInp").value || "").trim().toLowerCase();
+  const af = (document.getElementById("vnAreaFilter") || {}).value || "ALL";
+  const box = document.getElementById("vnShopSearchResults");
+  if (!q && af === "ALL") { box.classList.add("hidden"); return; }
+  const matches = shops.filter(s => {
+    if (!isShopAllowedForActiveSalesman(s)) return false;
+    if (af !== "ALL" && String(s.market || "").trim().toLowerCase() !== af.toLowerCase()) return false;
+    if (q && !`${s.shopName || ''} ${s.ownerName || ''} ${s.mobile || ''} ${s.market || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  }).slice(0, 30);
+  if (!matches.length) {
+    box.innerHTML = `<div style="padding:8px;font-size:11px;color:var(--m);text-align:center;">Koi saved shop nahi mili — neeche nayi shop details enter karein.</div>`;
+    box.classList.remove("hidden");
+    return;
+  }
+  box.innerHTML = matches.map(s => `<div class="vn-search-item" onclick="selectSavedShopForVisitById('${escHtml(s.id)}')">
+    <div><strong>${escHtml(s.shopName)}</strong> <small style="color:#475569;">(${escHtml(s.market || '-')})</small><div style="font-size:10px;color:#64748b;">${escHtml(s.mobile || 'No mobile')}</div></div>
+    <span class="badge badge-grn">Select</span>
+  </div>`).join("");
+  box.classList.remove("hidden");
+}
+
+function renderVisitNearbySuggestions() {
+  const wrap = document.getElementById("vnNearbySuggestWrap");
+  if (!wrap || !tempVisitGps || document.getElementById("vnShopId").value) { if (wrap) wrap.classList.add("hidden"); return; }
+  const near = shops.filter(s => isShopAllowedForActiveSalesman(s) && s.lat && s.lng).map(s => ({
+    s, dist: calcGpsDistanceMeters(tempVisitGps.lat, tempVisitGps.lng, s.lat, s.lng)
+  })).filter(x => x.dist !== null && x.dist <= 300).sort((a, b) => a.dist - b.dist).slice(0, 4);
+  if (!near.length) { wrap.classList.add("hidden"); return; }
+  wrap.innerHTML = `<div style="font-size:10px;font-weight:800;color:#0f766e;margin-bottom:4px;">📍 Aapke Paas Ki Saved Dukaanein (1 Tap Select):</div><div style="display:flex;flex-wrap:wrap;gap:4px;">` +
+    near.map(x => `<button type="button" class="qtag-chip" style="border-color:#0f766e;color:#0f766e;background:#f0fdfa;" onclick="selectSavedShopForVisitById('${escHtml(x.s.id)}')">🏪 ${escHtml(x.s.shopName)} (${x.dist}m)</button>`).join("") + `</div>`;
+  wrap.classList.remove("hidden");
 }
 
 function toggleVisitQuickTag(btn, tag) {
@@ -7324,6 +7617,7 @@ async function captureVisitGps() {
   if (el) el.innerText = "📡 Finding GPS...";
   tempVisitGps = await getBrowserGps();
   updateVisitGpsBadge();
+  renderVisitNearbySuggestions();
 }
 
 function updateVisitGpsBadge() {
@@ -7354,7 +7648,7 @@ async function handleVisitPhotoUpload(e) {
   tempVisitPhoto = await compressFileToBase64(f, 450, 0.55);
   const pr = document.getElementById("vnPhotoPreview");
   pr.src = tempVisitPhoto; pr.classList.remove("hidden");
-  showToast("✓ Photo compressed (~25KB)");
+  showToast("✓ Photo compressed (~15KB WebP)");
 }
 
 async function saveMarketVisitNote() {
@@ -7384,6 +7678,11 @@ async function saveMarketVisitNote() {
   btn.innerText = "Saving...";
   const nowMs = Date.now();
   let shopId = document.getElementById("vnShopId").value || "";
+
+  if (!shopId) {
+    const dup = findDuplicateShop(mobile, shopName, market, "");
+    if (dup && dup.shop) shopId = dup.shop.id;
+  }
   const saveToDir = document.getElementById("vnSaveToDirChk").checked && !shopId;
 
   let distMeters = null, geoStatus = "";
@@ -7395,7 +7694,8 @@ async function saveMarketVisitNote() {
 
   const visitTime = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
   const rec = {
-    shopId, shopName, mobile, market, remark, quickTags: tagsArr, followUpDate,
+    shopId, shopName: linkedShop ? linkedShop.shopName : shopName, mobile: mobile || (linkedShop ? linkedShop.mobile : ""),
+    market: market || (linkedShop ? linkedShop.market : ""), remark, quickTags: tagsArr, followUpDate,
     visitDate: new Date().toISOString().slice(0, 10), visitTime,
     lat: tempVisitGps ? tempVisitGps.lat : 0, lng: tempVisitGps ? tempVisitGps.lng : 0,
     gpsOff: !tempVisitGps, distMeters, geoStatus,
@@ -7405,7 +7705,7 @@ async function saveMarketVisitNote() {
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  if (!navigator.onLine) {
+  if (isFieldOfflinePreferred()) {
     const q = getPendingOfflineVisits();
     const offObj = { ...rec, photo: tempVisitPhoto, _offlineSavedAt: nowMs };
     delete offObj.createdAt;
@@ -7413,7 +7713,7 @@ async function saveMarketVisitNote() {
     savePendingOfflineVisits(q);
     closeActiveModal("visitNoteModal");
     btn.innerText = "Save Visit Note"; btn.disabled = false;
-    showToast("⏳ Visit saved Offline! Upload when online.");
+    showToast("⏳ Visit queued Offline! Upload when online.");
     return;
   }
 
@@ -7421,8 +7721,9 @@ async function saveMarketVisitNote() {
     let autoUpdatedShop = false;
     if (saveToDir) {
       const shopRec = {
-        shopName, mobile, market, beatDay, leadStatus: "New Lead", payTerm: "Cash Only",
-        offType: "none", offDay: "", shopTypes: [], potentialCats: [], potentialProds: [],
+        shopName, ownerName: "", mobile, mobile2: "", market, address: "", quickNote: "",
+        beatDay, offType: "none", offDay: "", offNth: "", leadStatus: "New Lead", payTerm: "Cash Only",
+        shopTypes: [], potentialCats: [], potentialProds: [], customItems: "",
         lat: tempVisitGps ? tempVisitGps.lat : 0, lng: tempVisitGps ? tempVisitGps.lng : 0,
         photo: tempVisitPhoto, createdBy: activeSalesmanName || "Owner",
         updatedAtMs: nowMs, deleted: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -7452,10 +7753,11 @@ async function saveMarketVisitNote() {
     }
     const ref = await db.collection("visits").add(rec);
     visits.unshift({ id: ref.id, ...rec, _createdMs: nowMs, createdAt: { toDate: () => new Date(nowMs), toMillis: () => nowMs } });
+    bumpFieldMeta();
     saveAdminSnapshotToCache();
     closeActiveModal("visitNoteModal");
     updateTodayTasksBadge();
-    showToast(saveToDir ? "✓ Visit + Permanent Shop saved!" : (autoUpdatedShop ? "✓ Visit saved + Shop GPS locked permanently!" : "✓ Shop visit saved!"));
+    showToast(saveToDir ? "✓ Visit + Permanent Shop saved!" : (autoUpdatedShop ? "✓ Visit saved + Shop GPS locked!" : "✓ Shop visit saved!"));
   } catch (e) {
     const q = getPendingOfflineVisits();
     const offObj = { ...rec, photo: tempVisitPhoto, _offlineSavedAt: nowMs };
@@ -7841,6 +8143,7 @@ async function saveExpenseEntry() {
   try {
     const ref = await db.collection("expenses").add(rec);
     expenses.unshift({ id: ref.id, ...rec, _createdMs: nowMs });
+    bumpFieldMeta();
     saveAdminSnapshotToCache();
     tempExpPhoto = "";
     document.getElementById("expAmtInp").value = "";
@@ -8058,14 +8361,30 @@ async function loadFieldForceData() {
       if (Array.isArray(cached.samples)) samples = cached.samples.map(normCachedDateDoc);
       if (Array.isArray(cached.orders) && !orders.length) orders = cached.orders.map(normCachedDateDoc);
     }
-    const safeSince = cached && cached.lastSyncMs ? Math.max(0, cached.lastSyncMs - 20000) : 0;
-    const fetchCol = (colName) => (safeSince > 0
-      ? db.collection(colName).where("updatedAtMs", ">", safeSince).get()
-      : db.collection(colName).get()
-    ).catch(() => ({ docs: [] }));
+    const srvUpd = Number(appSettings.lastFieldUpdate) || 0;
+    const hasCache = cached && Array.isArray(cached.shops) && cached.shops.length > 0;
+    if (hasCache && srvUpd > 0 && srvUpd <= (cached.lastSyncMs || 0)) {
+      fieldDataLoadedOnce = true;
+      return;
+    }
 
+    const cutoff60 = Date.now() - 60 * 86400000;
+    const safeSince = hasCache ? Math.max(0, (cached.lastSyncMs || 0) - 20000) : 0;
+    const fetchDelta = (colName, limitRecent) => {
+      if (safeSince > 0) return db.collection(colName).where("updatedAtMs", ">", safeSince).get().catch(() => ({ docs: [] }));
+      if (limitRecent) return db.collection(colName).where("updatedAtMs", ">=", cutoff60).get().catch(() => db.collection(colName).get().catch(() => ({ docs: [] })));
+      return db.collection(colName).get().catch(() => ({ docs: [] }));
+    };
+
+    const allowedAreas = getAllowedAreasForActiveSalesman();
+    const myStaffName = activeSalesmanName || "";
     const [shS, vS, atS, colS, exS, rcS] = await Promise.all([
-      fetchCol("shops"), fetchCol("visits"), fetchCol("attendance"), fetchCol("collections"), fetchCol("expenses"), fetchCol("rateCards")
+      fetchDelta("shops", false),
+      fetchDelta("visits", true),
+      isSalesmanMode ? db.collection("attendance").where("staffName", "==", myStaffName).get().catch(() => fetchDelta("attendance", true)) : fetchDelta("attendance", true),
+      isSalesmanMode ? db.collection("collections").where("staffName", "==", myStaffName).get().catch(() => fetchDelta("collections", true)) : fetchDelta("collections", true),
+      isSalesmanMode ? db.collection("expenses").where("staffName", "==", myStaffName).get().catch(() => fetchDelta("expenses", true)) : fetchDelta("expenses", true),
+      fetchDelta("rateCards", false)
     ]);
     if (shS.docs.length) shops = mergeDeltaList(shops, shS.docs);
     if (vS.docs.length) visits = mergeDeltaList(visits, vS.docs);
@@ -8073,9 +8392,35 @@ async function loadFieldForceData() {
     if (colS.docs.length) collections = mergeDeltaList(collections, colS.docs);
     if (exS.docs.length) expenses = mergeDeltaList(expenses, exS.docs);
     if (rcS.docs.length) rateCards = mergeDeltaList(rateCards, rcS.docs);
+
+    if (isSalesmanMode && allowedAreas) {
+      shops = shops.filter(s => allowedAreas.includes(String(s.market || "").trim().toLowerCase()));
+      visits = visits.filter(v => allowedAreas.includes(String(v.market || "").trim().toLowerCase()) || (v.staffName || "") === myStaffName);
+    }
     fieldDataLoadedOnce = true;
     saveAdminSnapshotToCache();
   } catch (e) {}
+}
+
+async function loadOlderFieldRecords() {
+  showToast("⏳ Loading older 60d+ records...");
+  try {
+    const [vS, atS, colS, exS] = await Promise.all([
+      db.collection("visits").get().catch(() => ({ docs: [] })),
+      db.collection("attendance").get().catch(() => ({ docs: [] })),
+      db.collection("collections").get().catch(() => ({ docs: [] })),
+      db.collection("expenses").get().catch(() => ({ docs: [] }))
+    ]);
+    if (vS.docs.length) visits = mergeDeltaList(visits, vS.docs);
+    if (atS.docs.length) attendance = mergeDeltaList(attendance, atS.docs);
+    if (colS.docs.length) collections = mergeDeltaList(collections, colS.docs);
+    if (exS.docs.length) expenses = mergeDeltaList(expenses, exS.docs);
+    saveAdminSnapshotToCache();
+    renderAdminStaffTab();
+    showToast("✓ All older records loaded!");
+  } catch (e) {
+    alert("Error loading older records: " + e.message);
+  }
 }
 
 // --- A. V8 COMPLETE SHOP DIRECTORY, AREA MASTER, BULK PHONEBOOK/USERS/VCF IMPORT,
@@ -8151,7 +8496,10 @@ function getAllAreaNames() {
   const s = new Set();
   (appSettings.areas || []).forEach(a => { if (a.name) s.add(a.name.trim()); });
   shops.forEach(sh => { if (sh.market) s.add(sh.market.trim()); });
-  return Array.from(s).sort((a, b) => a.localeCompare(b));
+  const allowed = getAllowedAreasForActiveSalesman();
+  let arr = Array.from(s);
+  if (allowed) arr = arr.filter(a => allowed.includes(a.toLowerCase()));
+  return arr.sort((a, b) => a.localeCompare(b));
 }
 
 function populateAreaDatalists() {
@@ -8189,38 +8537,76 @@ function populateShopFilterDropdowns() {
   }
 }
 
-function getEffectiveOffRule(shop) {
+function formatSingleOffRule(r) {
+  if (!r || !r.type || r.type === "none") return "";
+  if (r.type === "weekly") return `${r.day} Off`;
+  if (r.type === "monthly") return `${r.date} Tarikh Off`;
+  if (r.type === "nth_weekday") {
+    const nMap = { "1": "1st", "2": "2nd", "3": "3rd", "4": "4th", "last": "Last" };
+    return `${nMap[String(r.nth)] || r.nth} ${r.day} Off`;
+  }
+  return "";
+}
+
+function getNormalizedAreaOffRules(area) {
+  if (!area) return [];
+  if (Array.isArray(area.offRules) && area.offRules.length) return area.offRules;
+  if (area.offType === "weekly" && area.offDay) return [{ type: "weekly", day: area.offDay }];
+  if (area.offType === "monthly" && area.offDay) return [{ type: "monthly", date: String(area.offDay) }];
+  if (area.offType === "nth_weekday" && area.offDay) return [{ type: "nth_weekday", nth: area.offNth || "last", day: area.offDay }];
+  return [];
+}
+
+function getNormalizedAreaHaatDays(area) {
+  if (!area) return [];
+  if (Array.isArray(area.haatDays) && area.haatDays.length) return area.haatDays;
+  if (area.haatDay) return [area.haatDay];
+  return [];
+}
+
+function isOffRuleActiveOnDate(r, dateObj) {
+  if (!r || !r.type || r.type === "none") return false;
+  const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const dCode = days[dateObj.getDay()];
+  const dNum = dateObj.getDate();
+  if (r.type === "weekly") return String(r.day || "").toLowerCase() === dCode.toLowerCase();
+  if (r.type === "monthly") return Number(r.date) > 0 && Number(r.date) === dNum;
+  if (r.type === "nth_weekday") {
+    if (String(r.day || "").toLowerCase() !== dCode.toLowerCase()) return false;
+    const nth = String(r.nth || "last").toLowerCase();
+    if (nth === "last") {
+      const nextWeek = new Date(dateObj.getFullYear(), dateObj.getMonth(), dNum + 7);
+      return nextWeek.getMonth() !== dateObj.getMonth();
+    }
+    const occ = Math.ceil(dNum / 7);
+    return occ === Number(nth);
+  }
+  return false;
+}
+
+function getEffectiveOffRules(shop) {
   if (shop && shop.offType && shop.offType !== "none") {
-    return { offType: shop.offType, offDay: String(shop.offDay || "") };
+    if (shop.offType === "weekly" && shop.offDay) return [{ type: "weekly", day: shop.offDay }];
+    if (shop.offType === "monthly" && shop.offDay) return [{ type: "monthly", date: String(shop.offDay) }];
+    if (shop.offType === "nth_weekday" && shop.offDay) return [{ type: "nth_weekday", nth: shop.offNth || "last", day: shop.offDay }];
   }
   const area = (appSettings.areas || []).find(a => a.name && shop && shop.market && a.name.trim().toLowerCase() === shop.market.trim().toLowerCase());
-  if (area && area.offType && area.offType !== "none") {
-    return { offType: area.offType, offDay: String(area.offDay || "") };
-  }
-  return { offType: "none", offDay: "" };
+  return getNormalizedAreaOffRules(area);
 }
 
 function getShopOffStatusToday(shop) {
-  const rule = getEffectiveOffRule(shop);
-  if (rule.offType === "none") return { closed: false, label: "7 Days Open" };
+  const rules = getEffectiveOffRules(shop);
+  if (!rules.length) return { closed: false, label: "7 Days Open" };
   const now = new Date();
-  const todayDay = getTodayBeatCode();
-  const todayDate = now.getDate();
-  if (rule.offType === "weekly") {
-    const closed = rule.offDay.toLowerCase() === todayDay.toLowerCase();
-    return { closed, label: `${rule.offDay} Weekly Off` };
-  }
-  if (rule.offType === "monthly") {
-    const dNum = Number(rule.offDay) || 0;
-    const closed = dNum > 0 && dNum === todayDate;
-    return { closed, label: `${dNum} Tarikh Monthly Off` };
-  }
-  return { closed: false, label: "7 Days Open" };
+  const hit = rules.find(r => isOffRuleActiveOnDate(r, now));
+  const label = rules.map(formatSingleOffRule).filter(Boolean).join(", ");
+  return { closed: !!hit, label: hit ? formatSingleOffRule(hit) : (label || "7 Days Open") };
 }
 
 function onShopOffTypeChange() {
   const t = document.getElementById("sdOffType").value;
-  document.getElementById("sdOffWeekDay").classList.toggle("hidden", t !== "weekly");
+  document.getElementById("sdOffNth").classList.toggle("hidden", t !== "nth_weekday");
+  document.getElementById("sdOffWeekDay").classList.toggle("hidden", t !== "weekly" && t !== "nth_weekday");
   document.getElementById("sdOffMonthDate").classList.toggle("hidden", t !== "monthly");
 }
 
@@ -8230,11 +8616,9 @@ function onShopAreaInputChange() {
   const area = (appSettings.areas || []).find(a => a.name && a.name.trim().toLowerCase() === mkt);
   if (!area) return;
   if (area.beatDay && area.beatDay !== "Any") document.getElementById("sdBeatDay").value = area.beatDay;
-  document.getElementById("sdOffType").value = area.offType || "none";
+  document.getElementById("sdOffType").value = "none";
   onShopOffTypeChange();
-  if (area.offType === "weekly" && area.offDay) document.getElementById("sdOffWeekDay").value = area.offDay;
-  if (area.offType === "monthly" && area.offDay) document.getElementById("sdOffMonthDate").value = area.offDay;
-  showToast(`✓ Area rule applied (${area.name})`);
+  showToast(`✓ Area rule linked (${area.name})`);
 }
 
 function renderShopFormCheckboxes(checkedTypes, checkedCats) {
@@ -8285,7 +8669,7 @@ function openAddShopForm(editId) {
   tempShopPhoto = ""; tempShopGps = null; selectedShopProdIds.clear();
   populateAreaDatalists();
   populateShopFilterDropdowns();
-  ["sdEditId","sdName","sdOwnerName","sdMobile","sdMobile2","sdMarket","sdAddress","sdOffMonthDate","sdPotential","sdPhotoFile","sdProdTickSearch"].forEach(id => {
+  ["sdEditId","sdName","sdOwnerName","sdMobile","sdMobile2","sdMarket","sdAddress","sdQuickNote","sdOffMonthDate","sdPotential","sdPhotoFile","sdProdTickSearch"].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = "";
   });
   document.getElementById("sdBeatDay").value = "Any";
@@ -8308,10 +8692,12 @@ function openAddShopForm(editId) {
       document.getElementById("sdMobile2").value = s.mobile2 || "";
       document.getElementById("sdMarket").value = s.market || "";
       document.getElementById("sdAddress").value = s.address || "";
+      document.getElementById("sdQuickNote").value = s.quickNote || "";
       document.getElementById("sdBeatDay").value = s.beatDay || "Any";
       document.getElementById("sdOffType").value = s.offType || "none";
       onShopOffTypeChange();
-      if (s.offType === "weekly" && s.offDay) document.getElementById("sdOffWeekDay").value = s.offDay;
+      if ((s.offType === "weekly" || s.offType === "nth_weekday") && s.offDay) document.getElementById("sdOffWeekDay").value = s.offDay;
+      if (s.offType === "nth_weekday" && s.offNth) document.getElementById("sdOffNth").value = s.offNth;
       if (s.offType === "monthly" && s.offDay) document.getElementById("sdOffMonthDate").value = s.offDay;
       document.getElementById("sdLeadStatus").value = s.leadStatus || "New Lead";
       document.getElementById("sdPayTerm").value = s.payTerm || "Cash Only";
@@ -8371,9 +8757,11 @@ async function saveShopDirectoryEntry() {
   const mobile2 = document.getElementById("sdMobile2").value.replace(/\D/g, "");
   const market = document.getElementById("sdMarket").value.trim();
   const address = document.getElementById("sdAddress").value.trim();
+  const quickNote = (document.getElementById("sdQuickNote").value || "").trim();
   const beatDay = document.getElementById("sdBeatDay").value || "Any";
   const offType = document.getElementById("sdOffType").value || "none";
-  const offDay = offType === "weekly" ? document.getElementById("sdOffWeekDay").value : (offType === "monthly" ? String(document.getElementById("sdOffMonthDate").value || "").trim() : "");
+  const offNth = offType === "nth_weekday" ? document.getElementById("sdOffNth").value : "";
+  const offDay = (offType === "weekly" || offType === "nth_weekday") ? document.getElementById("sdOffWeekDay").value : (offType === "monthly" ? String(document.getElementById("sdOffMonthDate").value || "").trim() : "");
   const leadStatus = document.getElementById("sdLeadStatus").value || "New Lead";
   const payTerm = document.getElementById("sdPayTerm").value || "Cash Only";
   const shopTypes = Array.from(document.querySelectorAll(".sd-type-chk:checked")).map(c => c.value);
@@ -8385,13 +8773,15 @@ async function saveShopDirectoryEntry() {
   const customItems = (document.getElementById("sdPotential").value || "").trim();
 
   if (!shopName || !market) { alert("Shop Name aur Area/Market dono zaroori hain."); return; }
-  if (!editId && mobile.length === 10 && shops.some(s => String(s.mobile || "").replace(/\D/g, "") === mobile)) {
-    if (!confirm(`Mobile ${mobile} pehle se Shop Directory mein saved hai. Phir bhi nayi entry save karein?`)) return;
+  const dupCheck = findDuplicateShop(mobile, shopName, market, editId);
+  if (dupCheck) {
+    alert(`🚫 Duplicate Blocked!\n${dupCheck.reason}\n\nPurani shop ko Edit kar lein — dobara same entry nahi banegi.`);
+    return;
   }
 
   const nowMs = Date.now();
   const rec = {
-    shopName, ownerName, mobile, mobile2, market, address, beatDay, offType, offDay,
+    shopName, ownerName, mobile, mobile2, market, address, quickNote, beatDay, offType, offDay, offNth,
     leadStatus, payTerm, shopTypes, potentialCats, potentialProds, customItems,
     lat: tempShopGps ? tempShopGps.lat : 0, lng: tempShopGps ? tempShopGps.lng : 0,
     updatedAtMs: nowMs, deleted: false
@@ -8411,6 +8801,7 @@ async function saveShopDirectoryEntry() {
       shops.unshift({ id: ref.id, ...rec, _createdMs: nowMs });
       showToast("✓ Permanent shop saved!");
     }
+    bumpFieldMeta();
     saveAdminSnapshotToCache();
     populateAreaDatalists();
     closeAddShopForm();
@@ -8526,8 +8917,9 @@ function openShopHistoryModal(shopId) {
     const dt = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleDateString("en-IN") : "";
     const its = (o.items || []).map(i => `${i.name} (${i.qty}×₹${i.price})`).join(", ");
     return `<div class="ord-card" style="padding:7px;margin-bottom:6px;">
-      <div style="display:flex;justify-content:space-between;"><strong>${dt}</strong><strong>₹${o.totalAmt} (${o.totalPcs} pcs)</strong></div>
-      <div style="font-size:11px;color:#475569;margin-top:2px;">${escHtml(its)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${dt}</strong><strong>₹${o.totalAmt} (${o.totalPcs} pcs)</strong></div>
+      <div style="font-size:11px;color:#475569;margin:2px 0 5px;">${escHtml(its)}</div>
+      <button type="button" class="btn-sm" style="background:var(--s);padding:3px 8px;font-size:10px;" onclick="copyShopPastOrderToCart('${escHtml(s.id)}','${escHtml(o.id)}')">🔄 Copy to Cart</button>
     </div>`;
   }).join("") : `<p style="font-size:11px;color:var(--m);margin-bottom:8px;">No orders yet.</p>`;
 
@@ -8654,6 +9046,7 @@ function getFilteredShopsList() {
   const daysSince = iso => iso ? Math.max(0, Math.floor((Date.now() - new Date(iso + "T00:00:00").getTime()) / 86400000)) : 999;
 
   let list = shops.filter(s => {
+    if (!isShopAllowedForActiveSalesman(s)) return false;
     if (fArea !== "ALL" && String(s.market || "").trim().toLowerCase() !== fArea.toLowerCase()) return false;
     const offSt = getShopOffStatusToday(s);
     const mob = String(s.mobile || "").replace(/\D/g, "");
@@ -8735,6 +9128,13 @@ function renderShopsDirectoryList() {
     if (n.length === 10) areaBaki += getPartyTotalBakiByMobile(n);
   });
 
+  renderMorningMarketAlertBar();
+  const asgEl = document.getElementById("sdAssignedAreaBanner");
+  if (asgEl) {
+    const lbl = getAllowedAreasDisplayLabel();
+    if (lbl) { asgEl.innerText = "🔒 " + lbl; asgEl.classList.remove("hidden"); }
+    else asgEl.classList.add("hidden");
+  }
   const progEl = document.getElementById("beatProgressBox");
   if (progEl) {
     progEl.innerHTML = `🏪 Showing: <strong>${list.length}</strong> / ${shops.length} Shops • 🟢 Open: ${openCnt}${closedCnt ? ` • <span style="color:#dc2626;">🔴 Closed Today: ${closedCnt}</span>` : ''}<br>` +
@@ -8778,6 +9178,7 @@ function renderShopsDirectoryList() {
             ${typeTags ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;">${typeTags}</div>` : ''}
             ${s.ownerName || s.mobile ? `<div style="font-size:11px;color:#334155;margin-top:2px;">${s.ownerName ? '👤 ' + escHtml(s.ownerName) + ' • ' : ''}${s.mobile ? '📞 ' + escHtml(s.mobile) : ''}${s.mobile2 ? ' / ' + escHtml(s.mobile2) : ''}</div>` : ''}
             ${s.address ? `<div style="font-size:10px;color:#64748b;">📍 ${escHtml(s.address)}</div>` : ''}
+            ${s.quickNote ? `<div class="shop-note-pill">📌 ${escHtml(s.quickNote)}</div>` : ''}
             ${itemsSummary.length ? `<div style="font-size:10px;color:#4338ca;font-weight:600;margin-top:2px;">📦 ${escHtml(itemsSummary.slice(0, 8).join(", "))}${itemsSummary.length > 8 ? ` +${itemsSummary.length - 8} more` : ''}</div>` : ''}
           </div>
         </div>
@@ -8788,10 +9189,12 @@ function renderShopsDirectoryList() {
       </div>
       <div style="display:flex;gap:4px;margin-top:7px;flex-wrap:wrap;">
         <button type="button" class="btn-sm" style="background:#f59e0b;padding:4px 8px;" onclick="startOrderForShop('${escHtml(s.id)}')">📝 Order</button>
+        <button type="button" class="btn-sm" style="background:#16a34a;padding:4px 8px;" onclick="openQuickShopVisitModal('${escHtml(s.id)}')">⚡ Quick</button>
         <button type="button" class="btn-sm" style="background:#7c3aed;padding:4px 8px;" onclick="closeActiveModal('shopsDirModal');openVisitNoteModal('${escHtml(s.id)}');">📍 Visit</button>
         <button type="button" class="btn-sm" style="background:#334155;padding:4px 8px;" onclick="openShopHistoryModal('${escHtml(s.id)}')">📜 History</button>
         ${s.lat && s.lng ? `<a href="${makeGoogleMapsUrl(s.lat, s.lng)}" target="_blank" class="btn-sm" style="background:#0f766e;text-decoration:none;padding:4px 8px;">🗺️ Map</a>` : `<button type="button" class="btn-sm" style="background:#dc2626;padding:4px 8px;" onclick="quickSetShopGpsAtLocation('${escHtml(s.id)}')">📍 Set GPS</button>`}
         <button type="button" class="btn-sm" style="background:#64748b;padding:4px 7px;" onclick="triggerQuickShopPhoto('${escHtml(s.id)}')">📷</button>
+        <button type="button" class="btn-sm" style="background:#0891b2;padding:4px 7px;" title="Share Shop Location" onclick="shareShopLocationWA('${escHtml(s.id)}')">📤 Loc</button>
         ${!isSalesmanMode && n.length === 10 ? `<button type="button" class="btn-sm" style="background:#d97706;padding:4px 8px;" onclick="openPartyRateModal('${escJsAttr(n)}','${escJsAttr(s.shopName)}')">⭐ Rates</button>` : ''}
         ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;padding:4px 7px;">📞</a>
         <button type="button" class="btn-sm" style="background:var(--s);padding:4px 7px;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}','_blank')">💬</button>
@@ -8801,40 +9204,268 @@ function renderShopsDirectoryList() {
   }).join("") : `<p style="color:var(--m);font-size:12px;text-align:center;padding:16px 0;">Is filter mein koi shop nahi mili. Upar "+ Add Shop" ya "📇 Phonebook Bulk" se add karein.</p>`;
 }
 
+function renderMorningMarketAlertBar() {
+  const bar = document.getElementById("morningMarketAlertBar");
+  if (!bar) return;
+  const now = new Date();
+  const todayDay = getTodayBeatCode();
+  const allowed = getAllowedAreasForActiveSalesman();
+  const closedAreas = [], haatAreas = [];
+  (appSettings.areas || []).forEach(a => {
+    if (!a || !a.name) return;
+    if (allowed && !allowed.includes(a.name.trim().toLowerCase())) return;
+    const rules = getNormalizedAreaOffRules(a);
+    const hit = rules.find(r => isOffRuleActiveOnDate(r, now));
+    if (hit) closedAreas.push(`${a.name} (${formatSingleOffRule(hit)})`);
+    const haats = getNormalizedAreaHaatDays(a);
+    if (haats.some(h => h.toLowerCase() === todayDay.toLowerCase())) haatAreas.push(a.name);
+  });
+  const lines = [];
+  if (closedAreas.length) lines.push(`🔴 Aaj Bandh Markets: ${closedAreas.join(" • ")}`);
+  if (haatAreas.length) lines.push(`⛺ Aaj Haat (Bazaar): ${haatAreas.join(" • ")}`);
+  if (lines.length) {
+    bar.innerHTML = lines.join("<br>");
+    bar.classList.remove("hidden");
+  } else {
+    bar.classList.add("hidden");
+  }
+}
+
+function openQuickShopVisitModal(shopId) {
+  const s = shops.find(x => x.id === shopId);
+  if (!s) return;
+  document.getElementById("qvShopId").value = s.id;
+  document.getElementById("qvShopTitle").innerText = `⚡ Quick Visit: ${s.shopName}`;
+  openTrackedModal("quickVisitModal");
+}
+
+async function submitQuickShopVisit(tag) {
+  const sid = document.getElementById("qvShopId").value;
+  const s = shops.find(x => x.id === sid);
+  if (!s) return;
+  showToast("📡 Saving Quick Visit...");
+  const gps = await getBrowserGps();
+  if (isSalesmanMode && appSettings.mandatoryStaffGps !== false && !gps) {
+    alert("⚠️ Phone Location OFF hai! Pehle Location ON karein.");
+    return;
+  }
+  const nowMs = Date.now();
+  let distMeters = null, geoStatus = "";
+  if (s.lat && s.lng && gps) {
+    distMeters = calcGpsDistanceMeters(s.lat, s.lng, gps.lat, gps.lng);
+    geoStatus = distMeters <= 250 ? "On-Spot" : "Away";
+  }
+  const rec = {
+    shopId: s.id, shopName: s.shopName, mobile: s.mobile || "", market: s.market || "",
+    remark: tag, quickTags: [tag], followUpDate: "",
+    visitDate: new Date().toISOString().slice(0, 10),
+    visitTime: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    lat: gps ? gps.lat : 0, lng: gps ? gps.lng : 0, gpsOff: !gps,
+    distMeters, geoStatus, photo: "", voiceNote: "",
+    staffName: activeSalesmanName || "Owner", done: false, updatedAtMs: nowMs, deleted: false,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  if (isFieldOfflinePreferred()) {
+    const q = getPendingOfflineVisits();
+    const offObj = { ...rec, _offlineSavedAt: nowMs };
+    delete offObj.createdAt;
+    q.push(offObj);
+    savePendingOfflineVisits(q);
+    closeActiveModal("quickVisitModal");
+    showToast(`⏳ Quick Visit queued Offline!`);
+    return;
+  }
+  try {
+    if ((!s.lat || !s.lng) && gps) {
+      await db.collection("shops").doc(s.id).update({ lat: gps.lat, lng: gps.lng, updatedAtMs: nowMs }).catch(() => {});
+      s.lat = gps.lat; s.lng = gps.lng; rec.geoStatus = "On-Spot"; rec.distMeters = 0;
+    }
+    const ref = await db.collection("visits").add(rec);
+    visits.unshift({ id: ref.id, ...rec, _createdMs: nowMs, createdAt: { toDate: () => new Date(nowMs), toMillis: () => nowMs } });
+    bumpFieldMeta();
+    saveAdminSnapshotToCache();
+    closeActiveModal("quickVisitModal");
+    renderShopsDirectoryList();
+    showToast(`✓ Quick Visit saved (${tag})!`);
+  } catch (e) {
+    alert("Quick Visit Error: " + e.message);
+  }
+}
+
+async function findNextUnvisitedShop() {
+  showToast("📡 Finding nearest unvisited shop...");
+  const gps = await getBrowserGps();
+  if (!gps) { alert("⚠️ Phone Location OFF hai! Location ON karein."); return; }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const visIds = new Set(visits.filter(v => v.visitDate === todayIso && v.shopId).map(v => v.shopId));
+  const visNms = new Set(visits.filter(v => v.visitDate === todayIso && v.shopName).map(v => v.shopName.toLowerCase()));
+  const cands = getFilteredShopsList().filter(s => s.lat && s.lng && !getShopOffStatusToday(s).closed && !visIds.has(s.id) && !visNms.has((s.shopName || "").toLowerCase()))
+    .map(s => ({ s, dist: calcGpsDistanceMeters(gps.lat, gps.lng, s.lat, s.lng) }))
+    .sort((a, b) => a.dist - b.dist);
+  if (!cands.length) {
+    alert("Is filter mein koi unvisited shop GPS ke saath baki nahi hai! 🎉");
+    return;
+  }
+  const best = cands[0];
+  const dTxt = best.dist < 1000 ? `${best.dist}m` : `${(best.dist / 1000).toFixed(1)} km`;
+  if (confirm(`➡️ Next Nearest Unvisited Shop:\n\n🏪 ${best.s.shopName} (${best.s.market || ''})\nDistance: ${dTxt}${best.s.quickNote ? '\nNote: ' + best.s.quickNote : ''}\n\nGoogle Maps par rasta kholein?`)) {
+    window.open(makeGoogleMapsUrl(best.s.lat, best.s.lng), "_blank");
+  }
+}
+
+function shareShopLocationWA(shopId) {
+  const s = shops.find(x => x.id === shopId);
+  if (!s) return;
+  const msg = `🏪 *${s.shopName}*${s.ownerName ? ' (' + s.ownerName + ')' : ''}\n` +
+    `📍 Area: ${s.market || '-'}${s.address ? '\n🏠 Address: ' + s.address : ''}\n` +
+    `📞 Mobile: ${s.mobile || '-'}${s.mobile2 ? ' / ' + s.mobile2 : ''}\n` +
+    `${s.lat && s.lng ? '🗺️ Map: ' + makeGoogleMapsUrl(s.lat, s.lng) : '🗺️ Map: GPS Pending'}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+function copyShopPastOrderToCart(shopId, ordId) {
+  const s = shops.find(x => x.id === shopId);
+  const o = orders.find(x => x.id === ordId);
+  if (!s || !o || !Array.isArray(o.items)) return;
+  cart = {}; cartRateOverrides = {}; cartItemRemarks = {};
+  let added = 0;
+  o.items.forEach(it => {
+    const p = it.prodId ? products.find(x => x.id === it.prodId) : products.find(x => x.name === it.name);
+    if (!p || p.outOfStock) return;
+    cart[p.id] = Number(it.qty) || (Number(p.moq) || 1);
+    if (Number(it.price) > 0 && Number(it.price) !== Number(p.price)) cartRateOverrides[p.id] = Number(it.price);
+    added++;
+  });
+  if (!added) { alert("Is purane order ke items abhi out of stock hain."); return; }
+  closeActiveModal("shopHistoryModal");
+  startOrderForShop(shopId);
+  saveFieldCartDraft();
+  renderCustomerProducts();
+  updateCartBar();
+  showToast(`✓ ${added} items copied to Cart for ${s.shopName}!`);
+}
+
+let tempAreaOffRules = [];
+const WEEK_DAYS_7 = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
 function onAreaOffTypeChange() {
   const t = document.getElementById("amOffType").value;
-  document.getElementById("amOffWeekDay").classList.toggle("hidden", t !== "weekly");
+  document.getElementById("amOffNth").classList.toggle("hidden", t !== "nth_weekday");
+  document.getElementById("amOffWeekDay").classList.toggle("hidden", t !== "weekly" && t !== "nth_weekday");
   document.getElementById("amOffMonthDate").classList.toggle("hidden", t !== "monthly");
 }
 
-function openAreaMasterModal() {
+function renderAreaOffRulesChips() {
+  const wrap = document.getElementById("amOffRulesWrap");
+  if (!wrap) return;
+  wrap.innerHTML = tempAreaOffRules.length ? tempAreaOffRules.map((r, i) => `
+    <span class="rule-chip">🔴 ${escHtml(formatSingleOffRule(r))} <button type="button" onclick="removeAreaOffRuleChip(${i})">×</button></span>`).join("")
+    : `<span style="font-size:10px;color:#16a34a;font-weight:700;">🟢 7 Days Open (Koi Bandh Rule Nahi)</span>`;
+}
+
+function addAreaOffRuleChip() {
+  const t = document.getElementById("amOffType").value;
+  let rule = null;
+  if (t === "weekly") {
+    rule = { type: "weekly", day: document.getElementById("amOffWeekDay").value };
+  } else if (t === "monthly") {
+    const dt = parseInt(document.getElementById("amOffMonthDate").value, 10);
+    if (!dt || dt < 1 || dt > 31) { alert("1 se 31 ke beech valid tarikh dalein (Ex: 1)."); return; }
+    rule = { type: "monthly", date: String(dt) };
+    document.getElementById("amOffMonthDate").value = "";
+  } else if (t === "nth_weekday") {
+    rule = { type: "nth_weekday", nth: document.getElementById("amOffNth").value, day: document.getElementById("amOffWeekDay").value };
+  }
+  if (!rule) return;
+  const lbl = formatSingleOffRule(rule);
+  if (!tempAreaOffRules.some(x => formatSingleOffRule(x) === lbl)) tempAreaOffRules.push(rule);
+  renderAreaOffRulesChips();
+}
+
+function removeAreaOffRuleChip(idx) {
+  tempAreaOffRules.splice(idx, 1);
+  renderAreaOffRulesChips();
+}
+
+function renderAreaHaatCheckboxes(checkedDays) {
+  const cSet = new Set((checkedDays || []).map(x => String(x)));
+  const wrap = document.getElementById("amHaatChecksWrap");
+  if (!wrap) return;
+  wrap.innerHTML = WEEK_DAYS_7.map(d => {
+    const isC = cSet.has(d);
+    return `<label class="chk-pill ${isC ? 'checked' : ''}"><input type="checkbox" class="am-haat-chk" value="${d}" ${isC ? 'checked' : ''} onchange="this.parentElement.classList.toggle('checked',this.checked)" />${d}</label>`;
+  }).join("");
+}
+
+function resetAreaMasterForm() {
+  tempAreaOffRules = [];
+  document.getElementById("amEditId").value = "";
   document.getElementById("amName").value = "";
   document.getElementById("amBeatDay").value = "Any";
-  document.getElementById("amOffType").value = "none";
+  document.getElementById("amOffType").value = "weekly";
   document.getElementById("amOffMonthDate").value = "";
-  document.getElementById("amHaatDay").value = "";
+  document.getElementById("amFormTitle").innerText = "+ Add New Area";
+  document.getElementById("amSaveBtn").innerText = "+ Save Area";
+  document.getElementById("amCancelEditBtn").classList.add("hidden");
   onAreaOffTypeChange();
+  renderAreaOffRulesChips();
+  renderAreaHaatCheckboxes([]);
+}
+
+function editAreaMasterEntry(id) {
+  const a = (appSettings.areas || []).find(x => x.id === id);
+  if (!a) return;
+  document.getElementById("amEditId").value = a.id;
+  document.getElementById("amName").value = a.name || "";
+  document.getElementById("amBeatDay").value = a.beatDay || "Any";
+  tempAreaOffRules = [...getNormalizedAreaOffRules(a)];
+  renderAreaOffRulesChips();
+  renderAreaHaatCheckboxes(getNormalizedAreaHaatDays(a));
+  document.getElementById("amFormTitle").innerText = `Edit Area: ${a.name}`;
+  document.getElementById("amSaveBtn").innerText = "Update Area";
+  document.getElementById("amCancelEditBtn").classList.remove("hidden");
+  onAreaOffTypeChange();
+}
+
+function openAreaMasterModal() {
+  resetAreaMasterForm();
   renderAreaMasterList();
   openTrackedModal("areaMasterModal");
 }
 
 async function saveAreaMasterEntry() {
+  const editId = (document.getElementById("amEditId") || {}).value || "";
   const name = document.getElementById("amName").value.trim();
   if (!name) { alert("Area Name zaroori hai."); return; }
   const beatDay = document.getElementById("amBeatDay").value || "Any";
-  const offType = document.getElementById("amOffType").value || "none";
-  const offDay = offType === "weekly" ? document.getElementById("amOffWeekDay").value : (offType === "monthly" ? String(document.getElementById("amOffMonthDate").value || "").trim() : "");
-  const haatDay = document.getElementById("amHaatDay").value || "";
+  const haatDays = Array.from(document.querySelectorAll(".am-haat-chk:checked")).map(c => c.value);
+  const offRules = [...tempAreaOffRules];
+  const firstRule = offRules[0] || null;
+  const offType = firstRule ? firstRule.type : "none";
+  const offDay = firstRule ? (firstRule.type === "monthly" ? firstRule.date : firstRule.day) : "";
+  const offNth = firstRule && firstRule.type === "nth_weekday" ? firstRule.nth : "";
+
   const list = Array.isArray(appSettings.areas) ? [...appSettings.areas] : [];
-  const idx = list.findIndex(a => a.name && a.name.toLowerCase() === name.toLowerCase());
-  const entry = { id: idx !== -1 ? list[idx].id : ("ar_" + Date.now()), name, beatDay, offType, offDay, haatDay };
+  const idx = editId ? list.findIndex(a => a.id === editId) : list.findIndex(a => a.name && a.name.toLowerCase() === name.toLowerCase());
+  const oldName = idx !== -1 ? list[idx].name : "";
+  const entry = { id: idx !== -1 ? list[idx].id : ("ar_" + Date.now()), name, beatDay, offRules, offType, offDay, offNth, haatDays, haatDay: haatDays[0] || "" };
   if (idx !== -1) list[idx] = entry; else list.push(entry);
   await db.collection("settings").doc("config").set({ areas: list }, { merge: true });
   appSettings.areas = list;
-  document.getElementById("amName").value = "";
+
+  if (oldName && oldName !== name) {
+    const nowMs = Date.now();
+    const renamed = shops.filter(s => s.market && s.market.trim().toLowerCase() === oldName.trim().toLowerCase());
+    if (renamed.length) {
+      await Promise.all(renamed.map(s => { s.market = name; s.updatedAtMs = nowMs; return db.collection("shops").doc(s.id).update({ market: name, updatedAtMs: nowMs }).catch(() => {}); }));
+      saveAdminSnapshotToCache();
+    }
+  }
+  resetAreaMasterForm();
   populateAreaDatalists();
   renderAreaMasterList();
-  showToast(`✓ Area "${name}" saved!`);
+  renderShopsDirectoryList();
+  showToast(editId ? `✓ Area "${name}" updated!` : `✓ Area "${name}" saved!`);
 }
 
 async function deleteAreaMasterEntry(id) {
@@ -8844,32 +9475,67 @@ async function deleteAreaMasterEntry(id) {
   appSettings.areas = list;
   populateAreaDatalists();
   renderAreaMasterList();
+  renderShopsDirectoryList();
 }
 
 function renderAreaMasterList() {
   const list = appSettings.areas || [];
   document.getElementById("areaMasterListBody").innerHTML = list.length ? list.map(a => {
-    const offTxt = a.offType === "weekly" ? `🔴 ${a.offDay} Off` : (a.offType === "monthly" ? `📅 ${a.offDay} Tarikh Monthly Off` : "🟢 7 Days Open");
+    const rules = getNormalizedAreaOffRules(a);
+    const offTxt = rules.length ? rules.map(r => `🔴 ${formatSingleOffRule(r)}`).join(" • ") : "🟢 7 Days Open";
+    const haats = getNormalizedAreaHaatDays(a);
     return `<div class="list-item">
-      <div>
+      <div style="flex:1;min-width:0;">
         <strong>🗺️ ${escHtml(a.name)}</strong> <span class="badge">Beat: ${escHtml(a.beatDay || 'Any')}</span>
-        <div style="font-size:11px;color:#475569;">${offTxt}${a.haatDay ? ' • ⛺ Haat: ' + escHtml(a.haatDay) : ''}</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;">${escHtml(offTxt)}${haats.length ? ' • ⛺ Haat: ' + escHtml(haats.join(", ")) : ''}</div>
       </div>
-      <button type="button" class="btn-sm" style="background:var(--d);padding:3px 7px;" onclick="deleteAreaMasterEntry('${escHtml(a.id)}')">X</button>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn-sm" style="background:var(--p);padding:3px 7px;" onclick="editAreaMasterEntry('${escHtml(a.id)}')">Edit</button>
+        <button type="button" class="btn-sm" style="background:var(--d);padding:3px 7px;" onclick="deleteAreaMasterEntry('${escHtml(a.id)}')">X</button>
+      </div>
     </div>`;
-  }).join("") : `<p style="font-size:12px;color:var(--m);text-align:center;padding:10px 0;">Abhi koi Area saved nahi hai. Upar se add karein (Ex: Jharigaon — Monthly 1st Off).</p>`;
+  }).join("") : `<p style="font-size:12px;color:var(--m);text-align:center;padding:10px 0;">Abhi koi Area saved nahi hai. Upar se add karein.</p>`;
+}
+
+function autoDetectAreaFromText(text, areaNames) {
+  const low = String(text || "").toLowerCase();
+  if (!low) return "";
+  for (const a of areaNames) {
+    if (a.length >= 3 && low.includes(a.toLowerCase())) return a;
+  }
+  return "";
 }
 
 function openBulkImportModalWithRows(title, rows) {
+  const areaNames = getAllAreaNames();
   const existingMobs = new Set(shops.map(s => String(s.mobile || "").replace(/\D/g, "")).filter(m => m.length === 10));
-  bulkImportDraft = rows.map((r, idx) => {
-    const m = String(r.mobile || "").replace(/\D/g, "");
+  const seenInBatch = new Set();
+  bulkImportDraft = [];
+  rows.forEach(r => {
+    let rawName = String(r.name || "").trim();
+    let m = String(r.mobile || "").replace(/\D/g, "");
+    if (m.length < 10) {
+      const mInName = rawName.match(/(?:\+?91[\s-]?)?([6-9]\d{9})/);
+      if (mInName) m = mInName[1];
+    }
     const m10 = m.length > 10 ? m.slice(-10) : m;
+    const batchKey = m10.length === 10 ? ("m_" + m10) : ("n_" + rawName.toLowerCase());
+    if (batchKey !== "n_" && seenInBatch.has(batchKey)) return;
+    seenInBatch.add(batchKey);
+
     const isDup = m10.length === 10 && existingMobs.has(m10);
-    return { idx, checked: !isDup, isDup, shopName: (r.name || "").trim(), mobile: m10, address: (r.address || "").trim(), market: (r.market || "").trim() };
+    const addr = String(r.address || "").trim();
+    const detectedArea = (r.market || "").trim() || autoDetectAreaFromText(`${rawName} ${addr}`, areaNames);
+    bulkImportDraft.push({ idx: bulkImportDraft.length, checked: !isDup, isDup, shopName: rawName, mobile: m10, address: addr, market: detectedArea });
   });
+
   document.getElementById("biModalTitle").innerText = title;
-  document.getElementById("biDefArea").value = "";
+  const defSel = document.getElementById("biDefAreaSel");
+  if (defSel) {
+    defSel.innerHTML = `<option value="">-- Sab Alag / Select Default Area (Optional) --</option>` +
+      areaNames.map(a => `<option value="${escHtml(a)}">📍 ${escHtml(a)}</option>`).join("");
+    defSel.value = "";
+  }
   document.getElementById("biDefBeat").value = "Any";
   const tSel = document.getElementById("biDefType");
   tSel.innerHTML = `<option value="">Shop Type (Optional)</option>` + SHOP_TYPES_MASTER.map(t => `<option value="${escHtml(t.val)}">${escHtml(t.lbl)}</option>`).join("");
@@ -8877,18 +9543,26 @@ function openBulkImportModalWithRows(title, rows) {
   openTrackedModal("bulkImportShopsModal");
 }
 
+function onBulkDefAreaChange() {
+  const val = (document.getElementById("biDefAreaSel") || {}).value || "";
+  if (!val) return;
+  bulkImportDraft.forEach(r => { if (!r.market) r.market = val; });
+  renderBulkImportDraftList();
+}
+
 function renderBulkImportDraftList() {
   const wrap = document.getElementById("biListWrap");
   wrap.innerHTML = bulkImportDraft.length ? bulkImportDraft.map((r, i) => `
     <div class="imp-row" style="${r.isDup ? 'opacity:.65;border-color:#fca5a5;' : ''}">
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-        <input type="checkbox" ${r.checked ? 'checked' : ''} style="width:16px;height:16px;margin:0;" onchange="bulkImportDraft[${i}].checked=this.checked" />
+      <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+        <input type="checkbox" ${r.checked ? 'checked' : ''} ${r.isDup ? 'disabled' : ''} style="width:16px;height:16px;margin:0;" onchange="bulkImportDraft[${i}].checked=this.checked" />
         <input type="text" value="${escHtml(r.shopName)}" placeholder="Shop Name *" oninput="bulkImportDraft[${i}].shopName=this.value" style="margin:0;flex:1.2;padding:5px;font-size:12px;" />
-        <input type="tel" value="${escHtml(r.mobile)}" maxlength="10" placeholder="Mobile" oninput="bulkImportDraft[${i}].mobile=this.value.replace(/\D/g,'')" style="margin:0;width:96px;padding:5px;font-size:12px;" />
+        <input type="tel" value="${escHtml(r.mobile)}" maxlength="10" placeholder="Mobile" oninput="bulkImportDraft[${i}].mobile=this.value.replace(/\D/g,'')" style="margin:0;width:94px;padding:5px;font-size:12px;" />
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
-        <input type="text" value="${escHtml(r.address)}" placeholder="Address (Manual ya Phonebook se)" oninput="bulkImportDraft[${i}].address=this.value" style="margin:0;flex:1;padding:4px 6px;font-size:11px;" />
-        ${r.isDup ? '<span class="badge badge-red">Already Saved</span>' : ''}
+        <input type="text" list="sdAreaDatalist" value="${escHtml(r.market)}" placeholder="Area/Market *" oninput="bulkImportDraft[${i}].market=this.value" style="margin:0;flex:1;padding:4px 6px;font-size:11px;font-weight:700;background:#fff;" />
+        <input type="text" value="${escHtml(r.address)}" placeholder="Address (Optional)" oninput="bulkImportDraft[${i}].address=this.value" style="margin:0;flex:1.2;padding:4px 6px;font-size:11px;" />
+        ${r.isDup ? '<span class="badge badge-red">Saved</span>' : ''}
       </div>
     </div>`).join("") : `<p style="font-size:12px;color:var(--m);text-align:center;padding:12px 0;">No contacts selected.</p>`;
 }
@@ -8959,29 +9633,38 @@ function handleBulkContactFileUpload(e) {
 }
 
 async function saveBulkImportedShops() {
-  const defArea = document.getElementById("biDefArea").value.trim();
+  const defArea = ((document.getElementById("biDefAreaSel") || {}).value || "").trim();
   const defBeat = document.getElementById("biDefBeat").value || "Any";
   const defType = document.getElementById("biDefType").value || "";
   const defPay = document.getElementById("biDefPay").value || "Cash Only";
-  const chosen = bulkImportDraft.filter(r => r.checked && (r.shopName || r.mobile));
-  if (!chosen.length) { alert("Kam se kam 1 contact select karein."); return; }
-  if (!defArea && chosen.some(r => !r.market)) { alert("Default Area / Market daalna zaroori hai."); return; }
+  const chosen = bulkImportDraft.filter(r => r.checked && !r.isDup && (r.shopName || r.mobile));
+  if (!chosen.length) { alert("Kam se kam 1 naya contact select karein."); return; }
+
+  const existingMobs = new Set(shops.map(s => String(s.mobile || "").replace(/\D/g, "")).filter(m => m.length === 10));
+  const cleanChosen = [];
+  chosen.forEach(r => {
+    const m = String(r.mobile || "").replace(/\D/g, "");
+    if (m.length === 10 && existingMobs.has(m)) return;
+    if (m.length === 10) existingMobs.add(m);
+    cleanChosen.push(r);
+  });
+  if (!cleanChosen.length) { alert("Selected contacts pehle se Directory mein saved hain."); return; }
 
   const btn = document.getElementById("biSaveBtn");
-  btn.innerText = `Uploading ${chosen.length} Shops...`; btn.disabled = true;
+  btn.innerText = `Uploading ${cleanChosen.length} Shops...`; btn.disabled = true;
   const nowMs = Date.now();
-  const areaObj = (appSettings.areas || []).find(a => a.name && a.name.toLowerCase() === defArea.toLowerCase());
   try {
-    for (let i = 0; i < chosen.length; i += 400) {
+    for (let i = 0; i < cleanChosen.length; i += 400) {
       const batch = db.batch();
-      chosen.slice(i, i + 400).forEach(r => {
+      cleanChosen.slice(i, i + 400).forEach(r => {
         const docRef = db.collection("shops").doc();
-        const mkt = r.market || defArea;
+        const mkt = (r.market || "").trim() || defArea || (r.address || "").trim() || "General";
+        const areaObj = (appSettings.areas || []).find(a => a.name && a.name.toLowerCase() === mkt.toLowerCase());
         const rec = {
           shopName: r.shopName || ("Shop " + r.mobile), ownerName: "", mobile: r.mobile || "", mobile2: "",
-          market: mkt, address: r.address || "",
+          market: mkt, address: r.address || "", quickNote: "",
           beatDay: defBeat !== "Any" ? defBeat : ((areaObj && areaObj.beatDay) || "Any"),
-          offType: (areaObj && areaObj.offType) || "none", offDay: (areaObj && areaObj.offDay) || "",
+          offType: "none", offDay: "", offNth: "",
           leadStatus: "New Lead", payTerm: defPay,
           shopTypes: defType ? [defType] : [], potentialCats: [], potentialProds: [], customItems: "",
           lat: 0, lng: 0, photo: "", createdBy: activeSalesmanName || "Owner",
@@ -8992,11 +9675,12 @@ async function saveBulkImportedShops() {
       });
       await batch.commit();
     }
+    bumpFieldMeta();
     saveAdminSnapshotToCache();
     populateAreaDatalists();
     closeActiveModal("bulkImportShopsModal");
     renderShopsDirectoryList();
-    showToast(`✓ ${chosen.length} shops uploaded! (Set Perfect GPS on visit)`);
+    showToast(`✓ ${cleanChosen.length} shops uploaded! (Set Perfect GPS on visit)`);
   } catch (e) {
     alert("Bulk Upload Error: " + e.message);
   } finally {
@@ -9094,8 +9778,22 @@ function openFieldDutyModal() {
   const gWarn = document.getElementById("dutyGpsBlockWarn");
   if (gWarn) gWarn.classList.add("hidden");
   renderDutyTargetBox();
-
   const rec = getMyTodayDutyRecord();
+  const skBox = document.getElementById("dutySkippedBox");
+  if (skBox) {
+    if (rec && rec.status === "Active") {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const visIds = new Set(visits.filter(v => v.visitDate === todayIso && v.shopId).map(v => v.shopId));
+      const visNms = new Set(visits.filter(v => v.visitDate === todayIso && v.shopName).map(v => v.shopName.toLowerCase()));
+      const myOpen = shops.filter(s => isShopAllowedForActiveSalesman(s) && !getShopOffStatusToday(s).closed);
+      const skipped = myOpen.filter(s => !visIds.has(s.id) && !visNms.has((s.shopName || "").toLowerCase()));
+      if (myOpen.length) {
+        skBox.innerHTML = `📊 <strong>Today's Coverage:</strong> ${myOpen.length - skipped.length} / ${myOpen.length} Open Shops Visited` +
+          (skipped.length ? `<br>⚠️ <strong>Chhooti Hui (${skipped.length}):</strong> ${escHtml(skipped.slice(0, 8).map(x => x.shopName).join(", "))}${skipped.length > 8 ? ` +${skipped.length - 8} more` : ''}` : ` • 🎉 Sab cover ho gayi!`);
+        skBox.classList.remove("hidden");
+      } else skBox.classList.add("hidden");
+    } else skBox.classList.add("hidden");
+  }
   const card = document.getElementById("dutyStatusCard");
   const form = document.getElementById("dutyActionForm");
   const btn = document.getElementById("dutySubmitBtn");
@@ -9178,6 +9876,7 @@ async function submitFieldDutyAction() {
         updatedAtMs: nowMs, deleted: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       };
       await db.collection("attendance").doc(docId).set(rec, { merge: true });
+      bumpFieldMeta();
       attendance.unshift({ id: docId, ...rec, _createdMs: nowMs });
       saveAdminSnapshotToCache();
       updateFieldDutyBtnUI();
@@ -9191,6 +9890,7 @@ async function submitFieldDutyAction() {
         endKm: kmVal, totalKm, endPhoto: tempDutyPhoto, updatedAtMs: nowMs
       };
       await db.collection("attendance").doc(docId).set(patch, { merge: true });
+      bumpFieldMeta();
       Object.assign(curRec, patch);
       saveAdminSnapshotToCache();
       updateFieldDutyBtnUI();
@@ -9308,6 +10008,7 @@ async function saveFieldCollectionEntry() {
     };
     const ref = await db.collection("collections").add(rec);
     collections.unshift({ id: ref.id, ...rec, _createdMs: nowMs });
+    bumpFieldMeta();
     saveAdminSnapshotToCache();
     tempColPhoto = "";
     ["fcMobile","fcShopName","fcAmt","fcNote","fcPhotoFile"].forEach(id => document.getElementById(id).value = "");
