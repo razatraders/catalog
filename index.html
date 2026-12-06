@@ -1537,8 +1537,11 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 
 <!-- AREA / MARKET MASTER MODAL (EDIT + MULTI OFF RULES + LAST THURSDAY + MULTI HAAT DAYS) -->
 <div id="areaMasterModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('areaMasterModal')">
-  <div class="modal">
-    <h3 style="margin-bottom:6px;">🗺️ Area / Market Master</h3>
+  <div class="modal" id="areaMasterModalBox">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+      <h3>🗺️ Area / Market Master</h3>
+      <button type="button" id="amSyncShopsBtn" class="btn-sm" style="background:#0284c7;padding:5px 9px;font-size:11px;" onclick="syncAreasFromShops()">📥 Sync from Shops</button>
+    </div>
     <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Area ka Bandh din (Weekly, Monthly Date ya Last Thursday — 1 se zyada rules) aur 1 ya 2 Haat din set/edit karein.</p>
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:9px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1576,6 +1579,16 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div id="amHaatChecksWrap" class="chk-pill-wrap" style="margin-bottom:8px;"></div>
       <button type="button" class="btn btn-s" id="amSaveBtn" style="padding:8px;font-size:13px;" onclick="saveAreaMasterEntry()">+ Save Area</button>
     </div>
+    <div style="display:flex;gap:5px;margin-bottom:6px;">
+      <input type="text" id="amSearchInp" placeholder="🔍 Search area..." oninput="renderAreaMasterList()" style="margin:0;flex:1.2;padding:6px 8px;font-size:12px;" />
+      <select id="amSortFilter" onchange="renderAreaMasterList()" style="margin:0;flex:1;padding:6px;font-size:11px;font-weight:700;">
+        <option value="SHOPS">Sort: Most Shops</option>
+        <option value="AZ">Sort: A – Z</option>
+        <option value="PENDING">Rules Pending</option>
+        <option value="SET">Rules Set</option>
+      </select>
+    </div>
+    <div id="amStatsTxt" style="font-size:11px;color:#475569;font-weight:700;margin-bottom:6px;"></div>
     <div id="areaMasterListBody"></div>
     <button type="button" class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('areaMasterModal')">Close</button>
   </div>
@@ -7732,6 +7745,7 @@ async function saveMarketVisitNote() {
       shopId = sRef.id;
       rec.shopId = shopId;
       shops.unshift({ id: sRef.id, ...shopRec, _createdMs: nowMs });
+      if (market) ensureAreasInMaster([market]).catch(() => {});
     } else if (linkedShop) {
       const sPatch = {};
       if ((!linkedShop.lat || !linkedShop.lng) && tempVisitGps) {
@@ -8801,6 +8815,7 @@ async function saveShopDirectoryEntry() {
       shops.unshift({ id: ref.id, ...rec, _createdMs: nowMs });
       showToast("✓ Permanent shop saved!");
     }
+    await ensureAreasInMaster([market]).catch(() => {});
     bumpFieldMeta();
     saveAdminSnapshotToCache();
     populateAreaDatalists();
@@ -9425,10 +9440,83 @@ function editAreaMasterEntry(id) {
   document.getElementById("amSaveBtn").innerText = "Update Area";
   document.getElementById("amCancelEditBtn").classList.remove("hidden");
   onAreaOffTypeChange();
+  const box = document.getElementById("areaMasterModalBox");
+  if (box) box.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function getUnsyncedShopAreaNames() {
+  const existing = new Set((appSettings.areas || []).map(a => String(a.name || "").trim().toLowerCase()).filter(Boolean));
+  const missingMap = new Map();
+  shops.forEach(s => {
+    const raw = String(s.market || "").trim();
+    const low = raw.toLowerCase();
+    if (raw && !existing.has(low) && !missingMap.has(low)) {
+      missingMap.set(low, raw);
+    }
+  });
+  return Array.from(missingMap.values()).sort((a, b) => a.localeCompare(b));
+}
+
+async function ensureAreasInMaster(areaNames) {
+  if (!Array.isArray(areaNames) || !areaNames.length) return 0;
+  const list = Array.isArray(appSettings.areas) ? [...appSettings.areas] : [];
+  const existing = new Set(list.map(a => String(a.name || "").trim().toLowerCase()).filter(Boolean));
+  let added = 0;
+  const baseTs = Date.now();
+  areaNames.forEach((raw, idx) => {
+    const nm = String(raw || "").trim();
+    const low = nm.toLowerCase();
+    if (!nm || existing.has(low)) return;
+    existing.add(low);
+    list.push({ id: "ar_" + baseTs + "_" + idx, name: nm, beatDay: "Any", offRules: [], offType: "none", offDay: "", offNth: "", haatDays: [], haatDay: "" });
+    added++;
+  });
+  if (added > 0) {
+    await db.collection("settings").doc("config").set({ areas: list }, { merge: true });
+    appSettings.areas = list;
+    populateAreaDatalists();
+    if (typeof renderAdminSalesmen === "function") renderAdminSalesmen();
+  }
+  return added;
+}
+
+async function syncAreasFromShops() {
+  const missing = getUnsyncedShopAreaNames();
+  if (!missing.length) {
+    showToast("✓ Sabhi areas pehle se Area Master mein hain!");
+    return;
+  }
+  const btn = document.getElementById("amSyncShopsBtn");
+  if (btn) { btn.innerText = "Syncing..."; btn.disabled = true; }
+  try {
+    const added = await ensureAreasInMaster(missing);
+    renderAreaMasterList();
+    renderShopsDirectoryList();
+    showToast(`✓ ${added} naye areas 1 tap mein Area Master mein jud gaye!`);
+  } catch (e) {
+    alert("Sync Error: " + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+    updateAreaSyncBtnUI();
+  }
+}
+
+function updateAreaSyncBtnUI() {
+  const btn = document.getElementById("amSyncShopsBtn");
+  if (!btn) return;
+  const cnt = getUnsyncedShopAreaNames().length;
+  if (cnt > 0) {
+    btn.style.background = "#0284c7";
+    btn.innerText = `📥 Sync from Shops (${cnt} New)`;
+  } else {
+    btn.style.background = "#16a34a";
+    btn.innerText = "✓ All Synced";
+  }
 }
 
 function openAreaMasterModal() {
   resetAreaMasterForm();
+  const si = document.getElementById("amSearchInp"); if (si) si.value = "";
   renderAreaMasterList();
   openTrackedModal("areaMasterModal");
 }
@@ -9479,14 +9567,46 @@ async function deleteAreaMasterEntry(id) {
 }
 
 function renderAreaMasterList() {
-  const list = appSettings.areas || [];
-  document.getElementById("areaMasterListBody").innerHTML = list.length ? list.map(a => {
+  updateAreaSyncBtnUI();
+  const allAreas = appSettings.areas || [];
+  const q = ((document.getElementById("amSearchInp") || {}).value || "").trim().toLowerCase();
+  const mode = (document.getElementById("amSortFilter") || {}).value || "SHOPS";
+
+  const shopCounts = {};
+  shops.forEach(s => {
+    const k = String(s.market || "").trim().toLowerCase();
+    if (k) shopCounts[k] = (shopCounts[k] || 0) + 1;
+  });
+
+  let list = allAreas.map(a => {
     const rules = getNormalizedAreaOffRules(a);
-    const offTxt = rules.length ? rules.map(r => `🔴 ${formatSingleOffRule(r)}`).join(" • ") : "🟢 7 Days Open";
     const haats = getNormalizedAreaHaatDays(a);
+    const hasRule = rules.length > 0 || haats.length > 0 || (a.beatDay && a.beatDay !== "Any");
+    const cnt = shopCounts[String(a.name || "").trim().toLowerCase()] || 0;
+    return { a, rules, haats, hasRule, cnt };
+  });
+
+  if (mode === "PENDING") list = list.filter(x => !x.hasRule);
+  if (mode === "SET") list = list.filter(x => x.hasRule);
+  if (q) list = list.filter(x => String(x.a.name || "").toLowerCase().includes(q));
+
+  if (mode === "AZ") {
+    list.sort((x, y) => String(x.a.name || "").localeCompare(String(y.a.name || "")));
+  } else {
+    list.sort((x, y) => (y.cnt - x.cnt) || String(x.a.name || "").localeCompare(String(y.a.name || "")));
+  }
+
+  const stEl = document.getElementById("amStatsTxt");
+  if (stEl) {
+    const unsynced = getUnsyncedShopAreaNames().length;
+    stEl.innerHTML = `Showing <strong>${list.length}</strong> / ${allAreas.length} Saved Areas${unsynced ? ` • <span style="color:#0284c7;">${unsynced} Shops Areas Not Synced Yet</span>` : ''}`;
+  }
+
+  document.getElementById("areaMasterListBody").innerHTML = list.length ? list.map(({ a, rules, haats, cnt }) => {
+    const offTxt = rules.length ? rules.map(r => `🔴 ${formatSingleOffRule(r)}`).join(" • ") : "🟢 7 Days Open";
     return `<div class="list-item">
       <div style="flex:1;min-width:0;">
-        <strong>🗺️ ${escHtml(a.name)}</strong> <span class="badge">Beat: ${escHtml(a.beatDay || 'Any')}</span>
+        <strong>🗺️ ${escHtml(a.name)}</strong> <span class="badge badge-grn">${cnt} ${cnt === 1 ? 'shop' : 'shops'}</span> <span class="badge">Beat: ${escHtml(a.beatDay || 'Any')}</span>
         <div style="font-size:11px;color:#475569;margin-top:2px;">${escHtml(offTxt)}${haats.length ? ' • ⛺ Haat: ' + escHtml(haats.join(", ")) : ''}</div>
       </div>
       <div style="display:flex;gap:4px;">
@@ -9494,7 +9614,7 @@ function renderAreaMasterList() {
         <button type="button" class="btn-sm" style="background:var(--d);padding:3px 7px;" onclick="deleteAreaMasterEntry('${escHtml(a.id)}')">X</button>
       </div>
     </div>`;
-  }).join("") : `<p style="font-size:12px;color:var(--m);text-align:center;padding:10px 0;">Abhi koi Area saved nahi hai. Upar se add karein.</p>`;
+  }).join("") : `<p style="font-size:12px;color:var(--m);text-align:center;padding:10px 0;">Koi area nahi mila. Upar "📥 Sync from Shops" dabayein ya naya area add karein.</p>`;
 }
 
 function autoDetectAreaFromText(text, areaNames) {
@@ -9675,6 +9795,8 @@ async function saveBulkImportedShops() {
       });
       await batch.commit();
     }
+    const importedAreas = cleanChosen.map(r => (r.market || "").trim() || defArea || (r.address || "").trim() || "General");
+    await ensureAreasInMaster(importedAreas).catch(() => {});
     bumpFieldMeta();
     saveAdminSnapshotToCache();
     populateAreaDatalists();
