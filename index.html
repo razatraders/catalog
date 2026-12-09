@@ -192,6 +192,10 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 .rule-chip button{background:none;border:none;color:#7f1d1d;font-weight:800;cursor:pointer;font-size:13px;line-height:1}
 .offline-mode-on{background:#dc2626!important;animation:pulseBtn 2s infinite}
 @keyframes pulseBtn{0%,100%{opacity:1}50%{opacity:.82}}
+.field-score-bar{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.cam-video{width:100%;max-height:56vh;border-radius:10px;background:#000;object-fit:cover;display:block;margin-bottom:10px}
+.wa-opt-btn{width:100%;padding:12px;border:none;border-radius:9px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+.load-more-btn{width:100%;padding:10px;border:1px dashed var(--p);border-radius:8px;background:#eff6ff;color:var(--p);font-size:12px;font-weight:700;cursor:pointer;margin-top:8px}
 </style>
 </head>
 <body>
@@ -269,6 +273,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <button type="button" style="background:#b45309;" onclick="openFieldExpenseModal()">⛽ Kharcha</button>
     <button type="button" id="fieldOfflineModeBtn" style="background:#475569;" onclick="toggleFieldOfflineMode()">📶 Online</button>
   </div>
+  <div id="fieldScoreBar" class="field-score-bar hidden"></div>
   <div id="activeShopOrderBanner" class="shop-order-bar hidden">
     <span id="activeShopOrderTxt" style="flex:1;"></span>
     <button type="button" class="btn-sm" style="background:var(--d);padding:4px 8px;" onclick="clearPendingShopOrder()">✕</button>
@@ -388,10 +393,10 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-        <select id="adminFilterCat" class="compact-sel" onchange="renderAdminProducts()"></select>
-        <select id="adminFilterParty" class="compact-sel" onchange="renderAdminProducts()"></select>
+        <select id="adminFilterCat" class="compact-sel" onchange="adminProdPageLimit=50;renderAdminProducts()"></select>
+        <select id="adminFilterParty" class="compact-sel" onchange="adminProdPageLimit=50;renderAdminProducts()"></select>
       </div>
-      <input type="text" id="adminSearchProd" placeholder="Search model or item in list..." oninput="renderAdminProducts()" style="margin-bottom:8px;" />
+      <input type="text" id="adminSearchProd" placeholder="Search model or item in list..." oninput="adminProdPageLimit=50;renderAdminProducts()" style="margin-bottom:8px;" />
       <div class="bulk-exp-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
           <span style="font-size:12px;font-weight:700;color:#1e3a8a;">⚡ Bulk Expense (<span id="bulkSelCount">0</span> Selected)</span>
@@ -418,7 +423,11 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   <!-- TAB: CATEGORIES & MULTI-FILTER SETTINGS -->
   <div id="adminCatTab" class="hidden">
     <div class="card">
-      <h3 style="margin-bottom:10px;">Add Category &amp; Rate Password</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 id="catFormTitle">Add Category &amp; Rate Password</h3>
+        <button type="button" id="catCancelEditBtn" class="btn-sm hidden" style="background:#6b7280;padding:4px 9px;" onclick="resetCategoryForm()">Cancel</button>
+      </div>
+      <input type="hidden" id="editCatId" />
       <label>Category Name</label><input type="text" id="catName" placeholder="Ex: GOGGLES, CAPS, WINTER" />
       <label>Rate Unlock Password</label><input type="text" id="catPass" placeholder="Ex: G300" />
       <div style="display:flex;gap:8px;">
@@ -433,7 +442,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
           </select>
         </div>
       </div>
-      <button class="btn" onclick="saveCategory()">Save Category</button>
+      <button class="btn" id="catSaveBtn" onclick="saveCategory()">Save Category</button>
       <div id="adminCatList" style="margin-top:12px;"></div>
     </div>
     <div class="card">
@@ -723,6 +732,12 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <label>Admin Login PIN</label><input type="text" id="setAdminPin" placeholder="7860" />
         <label>Minimum Order Amount (₹) (0 = No Limit)</label><input type="number" id="setMinOrderAmt" placeholder="Ex: 2000" />
         <label>Bill Image Footer Note (Optional)</label><input type="text" id="setBillFooter" placeholder="Ex: Raza Traders, Umerkote | Goods once sold will not be returned" />
+        <label>WhatsApp App Option (Business / Personal)</label>
+        <select id="setWaPref">
+          <option value="ask">Ask Every Time (WhatsApp Business / Personal)</option>
+          <option value="business">Always WhatsApp Business</option>
+          <option value="personal">Always Personal WhatsApp</option>
+        </select>
       </div>
       <button class="btn btn-s" onclick="saveSettings()">Save Settings &amp; Logo</button>
     </div>
@@ -742,7 +757,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <input type="hidden" id="editFirmId" />
       <div style="display:flex;gap:6px;">
         <input type="text" id="newFirmName" placeholder="Consignor / Firm Name (Ex: Raza Traders)" style="flex:2;" />
-        <input type="text" id="newFirmPrefix" maxlength="8" placeholder="Prefix (RT)" style="flex:1;text-transform:uppercase;" />
+        <input type="text" id="newFirmPrefix" maxlength="8" placeholder="Prefix (RT)" style="width:78px;text-transform:uppercase;" />
+        <input type="number" id="newFirmNextInvNo" min="1" placeholder="Next #" title="Next Invoice Number (Ex: 1)" style="width:74px;font-weight:700;text-align:center;" />
       </div>
       <input type="text" id="newFirmAddress" placeholder="Full Address (Ex: Main Road, Umerkote, Odisha)" />
       <div style="display:flex;gap:6px;">
@@ -1004,6 +1020,14 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       </div>
     </div>
 
+    <div style="background:#f0fdf4;border:1px dashed #16a34a;border-radius:9px;padding:8px;margin-bottom:10px;">
+      <div style="font-size:11px;font-weight:800;color:#166534;margin-bottom:5px;">🏷️ Apply Voucher (Tracks 1st Order / Limit Automatically)</div>
+      <div style="display:flex;gap:5px;margin-bottom:5px;">
+        <select id="aoVoucherSel" style="margin:0;flex:1;padding:6px;font-size:12px;"></select>
+        <button type="button" class="btn-sm" style="background:var(--s);white-space:nowrap;padding:0 11px;" onclick="applyVoucherToAdminOrder()">+ Apply</button>
+      </div>
+      <div id="aoAppliedVouchersBox" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+    </div>
     <div style="display:flex;gap:8px;">
       <div style="flex:1;"><label>Extra Discount (%)</label><input type="number" id="aoDiscPct" value="0" oninput="recalcAdminOrder()" /></div>
       <div style="flex:1;"><label>Flat Discount (₹)</label><input type="number" id="aoDiscFlat" value="0" oninput="recalcAdminOrder()" /></div>
@@ -1191,12 +1215,16 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     </div>
     <label>1-Tap Quick Tags</label>
     <div id="vnQuickTagsWrap" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Catalogue Shown')">Catalogue Shown</button>
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Stock Full')">Stock Full</button>
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Owner Absent')">Owner Absent</button>
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Next Week Order')">Next Week Order</button>
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Payment Promised')">Payment Promised</button>
-      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Rate Issue')">Rate Issue</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Send Catalogue')">📖 Send Catalogue</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Stock Full')">📦 Stock Full</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Owner Absent')">🚪 Owner Absent</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Next Week Order')">📅 Next Week Order</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Payment Promised')">💰 Payment Promised</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Rate Issue')">🏷️ Rate Issue</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Shop Closed')">🔒 Shop Closed</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Season Down')">📉 Season Down</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Asking for Credit')">💳 Asking for Credit</button>
+      <button type="button" class="qtag-chip" onclick="toggleVisitQuickTag(this,'Visited Shop')">✅ Visited Shop</button>
     </div>
     <label>Visit Remark / Note *</label>
     <textarea id="vnRemark" placeholder="Ex: Catalogue dikhaya, agle hafte order denge..."></textarea>
@@ -1206,8 +1234,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <input type="date" id="vnFollowDate" style="margin:0;" />
       </div>
       <div style="flex:1;">
-        <label>Shop / Visit Photo (~25KB)</label>
-        <input type="file" id="vnPhotoFile" accept="image/*" capture="environment" onchange="handleVisitPhotoUpload(event)" style="margin:0;padding:6px;font-size:11px;" />
+        <label>Shop / Visit Photo (~15KB)</label>
+        <div style="display:flex;gap:4px;"><button type="button" class="btn-sm" style="background:#0f766e;padding:6px 8px;font-size:11px;white-space:nowrap;" onclick="openInAppCamera('visit')">📷 Camera</button><input type="file" id="vnPhotoFile" accept="image/*" onchange="handleVisitPhotoUpload(event)" style="margin:0;padding:4px;font-size:10px;flex:1;min-width:0;" /></div>
       </div>
     </div>
     <img id="vnPhotoPreview" class="preview-thumb hidden" />
@@ -1325,6 +1353,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <input type="text" id="expNoteInp" placeholder="Note (Ex: Raighar tour petrol)" style="margin:0;flex:1;padding:6px;font-size:12px;" />
     </div>
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+      <button type="button" class="btn-sm" style="background:#0f766e;padding:6px 8px;font-size:11px;white-space:nowrap;" onclick="openInAppCamera('expense')">📷 Camera</button>
       <input type="file" id="expPhotoFile" accept="image/*" onchange="handleExpensePhotoUpload(event)" style="margin:0;flex:1;padding:5px;font-size:11px;" />
       <img id="expPhotoPreview" class="ord-thumb hidden" />
     </div>
@@ -1343,7 +1372,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   </div>
 </div>
 <!-- PERMANENT SHOP DIRECTORY & BEAT ROUTE MODAL (SHARES UNIFIED PANEL WITH ADMIN SHOPS TAB) -->
-<input type="file" id="quickShopPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleQuickShopPhoto(event)" />
+<input type="file" id="quickShopPhotoInput" accept="image/*" class="hidden" onchange="handleQuickShopPhoto(event)" />
 <input type="file" id="bulkContactFileInput" accept=".vcf,.csv,.txt" class="hidden" onchange="handleBulkContactFileUpload(event)" />
 
 <div id="shopsDirModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('shopsDirModal')">
@@ -1453,7 +1482,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
               <label class="compact-lbl" style="margin:0;">📦 Specific Products / Items (<span id="sdTickedProdCount">0</span> Ticked):</label>
               <button type="button" class="btn-sm" style="background:#64748b;padding:2px 7px;font-size:10px;" onclick="toggleProdTickBoxExpand()">Show/Hide List</button>
             </div>
-            <div id="sdProdTickSection">
+            <div id="sdProdTickSection" class="hidden">
               <div style="display:flex;gap:5px;margin-bottom:5px;">
                 <input type="text" id="sdProdTickSearch" placeholder="Search item to tick..." oninput="renderShopProdTickList()" style="margin:0;flex:1.2;padding:5px 7px;font-size:11px;" />
                 <select id="sdProdTickCat" onchange="renderShopProdTickList()" style="margin:0;flex:1;padding:5px;font-size:11px;"></select>
@@ -1471,7 +1500,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
               </div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
-              <input type="file" id="sdPhotoFile" accept="image/*" capture="environment" onchange="handleShopDirPhoto(event)" style="margin:0;flex:1;padding:5px;font-size:11px;" />
+              <button type="button" class="btn-sm" style="background:#0f766e;padding:6px 9px;font-size:11px;white-space:nowrap;" onclick="openInAppCamera('shopDir')">📷 Camera</button>
+              <input type="file" id="sdPhotoFile" accept="image/*" onchange="handleShopDirPhoto(event)" style="margin:0;flex:1;padding:5px;font-size:11px;" />
               <img id="sdPhotoPreview" class="ord-thumb hidden" />
             </div>
             <button type="button" class="btn btn-s" style="padding:9px;font-size:13px;" onclick="saveShopDirectoryEntry()">Save Shop</button>
@@ -1479,8 +1509,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 
           <!-- SMART FILTERS (AREA, BEAT/STATUS, SHOP TYPE, PRODUCT/CATEGORY, SEARCH) -->
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:5px;">
-            <select id="sdFilterArea" onchange="renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:12px;font-weight:700;"></select>
-            <select id="sdFilterBeat" onchange="renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:12px;font-weight:600;">
+            <select id="sdFilterArea" onchange="shopsDirPageLimit=50;renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:12px;font-weight:700;"></select>
+            <select id="sdFilterBeat" onchange="shopsDirPageLimit=50;renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:12px;font-weight:600;">
               <option value="ALL">All Shops</option>
               <option value="TODAY">📅 Today's Beat</option>
               <option value="OPEN">🟢 Open Today</option>
@@ -1501,10 +1531,10 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
             </select>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:6px;">
-            <select id="sdFilterType" onchange="renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:11px;font-weight:600;"></select>
-            <select id="sdFilterItem" onchange="renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:11px;font-weight:600;"></select>
+            <select id="sdFilterType" onchange="shopsDirPageLimit=50;renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:11px;font-weight:600;"></select>
+            <select id="sdFilterItem" onchange="shopsDirPageLimit=50;renderShopsDirectoryList()" style="margin:0;padding:6px;font-size:11px;font-weight:600;"></select>
           </div>
-          <input type="text" id="sdSearchInp" placeholder="Search shop, owner, mobile, address, item..." oninput="renderShopsDirectoryList()" style="margin-bottom:8px;padding:7px;font-size:12px;" />
+          <input type="text" id="sdSearchInp" placeholder="Search shop, owner, mobile, address, item..." oninput="shopsDirPageLimit=50;renderShopsDirectoryList()" style="margin-bottom:8px;padding:7px;font-size:12px;" />
 
           <!-- BULK MOVE / EDIT BAR (ADMIN ONLY) -->
           <div id="sdBulkEditBar" class="bulk-exp-box hidden" style="margin-bottom:8px;">
@@ -1654,8 +1684,11 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <label id="dutyKmLbl">Bike Odometer Reading (KM — Optional)</label>
         <input type="number" id="dutyKmInp" placeholder="Ex: 24510" />
       </div>
-      <label id="dutyPhotoLbl">Selfie / Bike Meter Photo (~20KB — Optional)</label>
-      <input type="file" id="dutyPhotoFile" accept="image/*" capture="environment" onchange="handleDutyPhotoUpload(event)" style="padding:6px;font-size:12px;" />
+      <label id="dutyPhotoLbl">Selfie / Bike Meter Photo (~15KB — No Crash Live Camera)</label>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+        <button type="button" class="btn-sm" style="background:#0f766e;padding:8px 12px;font-size:12px;white-space:nowrap;" onclick="openInAppCamera('duty')">📷 Live Camera</button>
+        <input type="file" id="dutyPhotoFile" accept="image/*" onchange="handleDutyPhotoUpload(event)" style="margin:0;flex:1;padding:5px;font-size:11px;" />
+      </div>
       <img id="dutyPhotoPreview" class="preview-thumb hidden" />
       <button type="button" class="btn btn-s" id="dutySubmitBtn" onclick="submitFieldDutyAction()">🟢 Start Day (Check-In + GPS)</button>
     </div>
@@ -1689,7 +1722,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <label>Note (Optional)</label>
     <input type="text" id="fcNote" placeholder="Ex: Purana bill jama / GPay screenshot" />
     <label>UPI Screenshot / Receipt Photo (Optional ~20KB)</label>
-    <input type="file" id="fcPhotoFile" accept="image/*" onchange="handleCollectionPhotoUpload(event)" style="padding:6px;font-size:11px;" />
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><button type="button" class="btn-sm" style="background:#0f766e;padding:7px 10px;font-size:11px;white-space:nowrap;" onclick="openInAppCamera('collection')">📷 Camera</button><input type="file" id="fcPhotoFile" accept="image/*" onchange="handleCollectionPhotoUpload(event)" style="margin:0;flex:1;padding:5px;font-size:11px;" /></div>
     <img id="fcPhotoPreview" class="preview-thumb hidden" />
     <button type="button" class="btn btn-s" id="saveFcBtn" onclick="saveFieldCollectionEntry()">Save Vasooli Entry</button>
     <div id="fcTodayList" style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px;"></div>
@@ -1785,12 +1818,16 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <p style="font-size:11px;color:var(--m);margin-bottom:10px;">1 tap mein tag chunein — GPS verify hokar turant save ho jayega:</p>
     <input type="hidden" id="qvShopId" />
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;">
-      <button type="button" class="btn" style="background:#7c3aed;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Catalogue Shown')">📖 Catalogue Shown</button>
-      <button type="button" class="btn" style="background:#0284c7;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Stock Full')">📦 Stock Full</button>
-      <button type="button" class="btn" style="background:#d97706;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Owner Absent')">🚪 Owner Absent</button>
-      <button type="button" class="btn" style="background:#16a34a;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Next Week Order')">📅 Next Week Order</button>
-      <button type="button" class="btn" style="background:#0f766e;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Payment Promised')">💰 Payment Promised</button>
-      <button type="button" class="btn" style="background:#dc2626;font-size:12px;padding:10px 6px;" onclick="submitQuickShopVisit('Rate Issue')">🏷️ Rate Issue</button>
+      <button type="button" class="btn" style="background:#7c3aed;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Send Catalogue')">📖 Send Catalogue</button>
+      <button type="button" class="btn" style="background:#0284c7;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Stock Full')">📦 Stock Full</button>
+      <button type="button" class="btn" style="background:#d97706;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Owner Absent')">🚪 Owner Absent</button>
+      <button type="button" class="btn" style="background:#16a34a;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Next Week Order')">📅 Next Week Order</button>
+      <button type="button" class="btn" style="background:#0f766e;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Payment Promised')">💰 Payment Promised</button>
+      <button type="button" class="btn" style="background:#dc2626;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Rate Issue')">🏷️ Rate Issue</button>
+      <button type="button" class="btn" style="background:#475569;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Shop Closed')">🔒 Shop Closed</button>
+      <button type="button" class="btn" style="background:#be123c;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Season Down')">📉 Season Down</button>
+      <button type="button" class="btn" style="background:#b45309;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Asking for Credit')">💳 Asking for Credit</button>
+      <button type="button" class="btn" style="background:#15803d;font-size:12px;padding:9px 5px;" onclick="submitQuickShopVisit('Visited Shop')">✅ Visited Shop</button>
     </div>
     <button type="button" class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('quickVisitModal')">Cancel</button>
   </div>
@@ -1805,11 +1842,44 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     </div>
     <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Bill image ready hai! Neeche button daba kar <strong>WhatsApp Share</strong> ya <strong>Download</strong> karein. (Photo tap karke zoom bhi kar sakte hain.)</p>
     <div id="bpImagesWrap" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;background:#e5e7eb;padding:8px;border-radius:8px;margin-bottom:10px;"></div>
-    <button type="button" class="btn btn-s" id="bpShareBtn" onclick="triggerBillPreviewShare()">💬 Share on WhatsApp</button>
+    <button type="button" class="btn btn-s" id="bpShareBtn" onclick="triggerBillPreviewShare()">📤 Share Bill Image (Attach to WA)</button>
+    <div id="bpDirectWaRow" style="display:flex;gap:6px;margin-top:8px;">
+      <button type="button" class="btn-sm" style="background:#075e54;flex:1;padding:9px 6px;font-size:11px;" onclick="openBillCustomerDirectWA('business')">💼 Open WA Business</button>
+      <button type="button" class="btn-sm" style="background:#16a34a;flex:1;padding:9px 6px;font-size:11px;" onclick="openBillCustomerDirectWA('personal')">💬 Open Personal WA</button>
+    </div>
     <button type="button" class="btn" id="bpDownloadBtn" style="margin-top:8px;" onclick="triggerBillPreviewDownload()">📥 Download Image</button>
     <button type="button" class="btn btn-o" style="margin-top:8px;" onclick="closeActiveModal('billPreviewModal')">Close</button>
   </div>
 </div>
+<!-- IN-APP LIVE CAMERA MODAL (ZERO LOW-MEMORY CRASH!) -->
+<div id="inAppCamModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('inAppCamModal')">
+  <div class="modal" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3 id="inAppCamTitle">📷 Live Camera</h3>
+      <div style="display:flex;gap:5px;">
+        <button type="button" class="btn-sm" style="background:#475569;padding:5px 9px;" onclick="flipInAppCamera()">🔄 Flip</button>
+        <button type="button" class="btn-sm" style="background:var(--d);padding:5px 9px;" onclick="closeActiveModal('inAppCamModal')">✕</button>
+      </div>
+    </div>
+    <video id="inAppCamVideo" class="cam-video" autoplay playsinline muted></video>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn btn-s" style="flex:1.4;font-size:14px;" onclick="captureInAppCameraPhoto()">📸 Click Photo</button>
+      <button type="button" class="btn btn-o" style="flex:1;font-size:12px;" onclick="fallbackGalleryFromCam()">🖼️ Gallery</button>
+    </div>
+  </div>
+</div>
+
+<!-- WHATSAPP BUSINESS vs PERSONAL WA DIRECT CHAT CHOOSER MODAL -->
+<div id="waChooserModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('waChooserModal')">
+  <div class="modal" style="max-width:360px;">
+    <h3 id="waChooserTitle" style="margin-bottom:4px;">💬 Choose WhatsApp</h3>
+    <p id="waChooserSub" style="font-size:11px;color:var(--m);margin-bottom:12px;">Direct customer ki chat kholne ke liye WhatsApp chunein:</p>
+    <button type="button" class="wa-opt-btn" style="background:#075e54;" onclick="launchChosenWhatsApp('business')">💼 WhatsApp Business</button>
+    <button type="button" class="wa-opt-btn" style="background:#16a34a;" onclick="launchChosenWhatsApp('personal')">💬 Personal WhatsApp</button>
+    <button type="button" class="btn btn-o" onclick="closeActiveModal('waChooserModal')">Cancel</button>
+  </div>
+</div>
+
 <div id="toastMsg" class="toast hidden"></div>
 
 <script>
@@ -1818,7 +1888,10 @@ function isInstalledApp() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").then(r => { if (r && r.update) r.update(); }).catch(() => {});
+  navigator.serviceWorker.register("sw.js?v=11").then(r => { if (r && r.update) r.update(); }).catch(() => {});
+}
+if ("caches" in window) {
+  caches.keys().then(keys => keys.forEach(k => { if (k !== "raza-traders-v11") caches.delete(k).catch(() => {}); })).catch(() => {});
 }
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -2023,12 +2096,12 @@ function bumpFieldMeta() {
 
 let appSettings = {
   shopName: "Raza Traders", whatsapp: "", adminPin: "7860",
-  catalogOn: true, strictSet: true, fieldBothMandatory: false, mandatoryStaffGps: true, billFooter: "", buyCodeMap: "", buyRepeatChar: "", parties: [], firms: [], logo: "", adBanner: "", adBanners: [],
+  catalogOn: true, strictSet: true, fieldBothMandatory: false, mandatoryStaffGps: true, billFooter: "", waPref: "ask", buyCodeMap: "", buyRepeatChar: "", parties: [], firms: [], logo: "", adBanner: "", adBanners: [],
   minOrderAmt: 0, noticeText: "", noticeUpdatedAt: 0, adminDevices: [], salesmen: [], areas: []
 };
 
 // --- SMART BACK BUTTON & DOUBLE-BACK TO EXIT ---
-const ALL_MODAL_IDS = ["zoomModal","billPreviewModal","quickVisitModal","areaMasterModal","bulkImportShopsModal","shopHistoryModal","partyRateModal","sampleIssueModal","tourAdvanceModal","shopsDirModal","fieldDutyModal","fieldCollectionModal","adminFieldHubModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
+const ALL_MODAL_IDS = ["inAppCamModal","waChooserModal","zoomModal","billPreviewModal","quickVisitModal","areaMasterModal","bulkImportShopsModal","shopHistoryModal","partyRateModal","sampleIssueModal","tourAdvanceModal","shopsDirModal","fieldDutyModal","fieldCollectionModal","adminFieldHubModal","cartModal","filterModal","voucherViewModal","myOrdersModal","noticeModal","adminOrdModal","pickingListModal","userWaModal","vasooliModal","staffReportModal","stockAnalyticsModal","payModal","partyKhataModal","reorderModal","visitNoteModal","visitsListModal","purchasesModal","gstrModal","expensesModal","todayTasksModal"];
 let lastBackPressMs = 0;
 let photoZoomLevel = 1;
 
@@ -2057,6 +2130,7 @@ function closeActiveModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add("hidden");
   if (id === "zoomModal") resetPhotoZoom();
+  if (id === "inAppCamModal") stopInAppCamera();
 }
 
 pushBackGuard();
@@ -2157,6 +2231,9 @@ async function initApp() {
         document.getElementById("loginErr").innerText = "Admin session was logged out from another device.";
       } else {
         await enterAdminPanel(true);
+        if (localStorage.getItem("rt_market_mode_active") === "1") {
+          enterMarketOrderMode();
+        }
       }
       return;
     }
@@ -2212,6 +2289,8 @@ function applySettingsUI() {
   if (mgps) mgps.checked = appSettings.mandatoryStaffGps !== false;
   const bf = document.getElementById("setBillFooter");
   if (bf) bf.value = appSettings.billFooter || "";
+  const wp = document.getElementById("setWaPref");
+  if (wp) wp.value = appSettings.waPref || "ask";
   try {
     localStorage.setItem("rt_shop_name", appSettings.shopName || "Raza Traders");
     if (appSettings.logo) localStorage.setItem("rt_shop_logo", appSettings.logo);
@@ -3107,6 +3186,7 @@ function getOwnerLinkedSalesmanProfile() {
 }
 
 function enterMarketOrderMode() {
+  try { localStorage.setItem("rt_market_mode_active", "1"); } catch (e) {}
   isMarketOrderMode = true;
   isSalesmanMode = false;
   const linked = getOwnerLinkedSalesmanProfile();
@@ -3115,8 +3195,10 @@ function enterMarketOrderMode() {
 }
 
 function exitMarketOrderMode() {
+  try { localStorage.removeItem("rt_market_mode_active"); } catch (e) {}
   saveFieldCartDraft();
   isMarketOrderMode = false;
+  const fsb = document.getElementById("fieldScoreBar"); if (fsb) fsb.classList.add("hidden");
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
   document.getElementById("customerView").classList.add("hidden");
   document.getElementById("cartBar").classList.add("hidden");
@@ -3155,7 +3237,8 @@ function openFieldCatalogView(subTitle) {
   document.getElementById("customerView").classList.remove("hidden");
   updateFieldOfflineModeBtnUI();
   updateOfflineOrdersBanner();
-  loadFieldForceData().then(() => updateFieldDutyBtnUI()).catch(() => {});
+  loadFieldForceData().then(() => { updateFieldDutyBtnUI(); updateFieldScoreBar(); }).catch(() => {});
+  updateFieldScoreBar();
   updateFilterBtnUI(); renderInlineAd(); renderCatPills(); renderCustomerProducts(); updateCartBar();
 }
 
@@ -3486,6 +3569,7 @@ function logout() {
   localStorage.removeItem("rt_app_pin");
   localStorage.removeItem("rt_salesman_pin");
   localStorage.removeItem("rt_salesman_name");
+  localStorage.removeItem("rt_market_mode_active");
   isSalesmanMode = false; isMarketOrderMode = false; activeSalesmanName = "";
   cartRateOverrides = {}; cartItemRemarks = {};
   document.getElementById("custPinLogin").value = "";
@@ -3568,7 +3652,7 @@ function renderCustomerProducts() {
     if (p.outOfStock) {
       return `<div class="prod-card"><img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
         <div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}</div>
-        <button class="oos-btn" disabled>Out of Stock</button>
+        <button type="button" class="oos-btn" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;cursor:pointer;" onclick="inquireOosProductWA('${p.id}')">🔔 Out of Stock — Inquiry</button>
       </div></div>`;
     }
     return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
@@ -3601,12 +3685,20 @@ function clearCustomerCart() {
 }
 
 // --- MULTI-VOUCHER VALIDATION & CALCULATION ---
+let customerPastOrdersMob = "";
 async function ensureCustomerPastOrders() {
-  if (customerPastOrders !== null) return customerPastOrders;
-  if (!activeMobile) { customerPastOrders = []; return []; }
+  const targetMob = getActiveCartPartyMobile();
+  if (targetMob.length !== 10) { customerPastOrders = []; customerPastOrdersMob = ""; return []; }
+  if (customerPastOrders !== null && customerPastOrdersMob === targetMob) return customerPastOrders;
+  if (isFieldOrderMode() && orders.length) {
+    customerPastOrders = orders.filter(o => !o.deleted && o.status !== "Cancelled" && String(o.mobile || "").replace(/\D/g, "") === targetMob);
+    customerPastOrdersMob = targetMob;
+    return customerPastOrders;
+  }
   try {
-    const snap = await db.collection("orders").where("mobile", "==", activeMobile).get();
-    customerPastOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const snap = await db.collection("orders").where("mobile", "==", targetMob).get();
+    customerPastOrders = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(o => !o.deleted && o.status !== "Cancelled");
+    customerPastOrdersMob = targetMob;
     customerPastOrders.sort((a, b) => {
       const ta = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
       const tb = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
@@ -3781,6 +3873,7 @@ function renderCartModalItems() {
             </div>
             <div style="font-size:10px;color:#6b7280;">${escHtml(p.categoryName || '')}</div>
             ${skuCartHtml}${tagStr}
+            ${(() => { const cm = getActiveCartPartyMobile(); const cn = (document.getElementById("custName") || {}).value || ""; const lr = (cm.length === 10 || cn) ? getPartyLastRate({ id: "", mobile: cm, customerName: cn }, { prodId: p.id, name: p.name }) : null; return lr !== null ? `<div style="font-size:10px;color:#0f766e;font-weight:800;margin-top:2px;">🏷️ Party Last Rate: ₹${lr}</div>` : ""; })()}
             ${qtyCtrls}
           </div>
         </div>
@@ -3913,8 +4006,10 @@ function onCartMobileInput() {
   if (mktEl && !mktEl.value.trim() && prevOrd && prevOrd.market) {
     mktEl.value = prevOrd.market;
   }
+  customerPastOrders = null;
+  renderCartModalItems();
   const hasSp = rateCards.some(rc => String(rc.mobile || "").replace(/\D/g, "") === mob && rc.rates && Object.keys(rc.rates).length);
-  if (hasSp) { renderCartModalItems(); showToast("⭐ Party Special Rates Applied!"); }
+  if (hasSp) showToast("⭐ Party Special Rates Applied!");
   const baki = getPartyTotalBakiByMobile(mob);
   const curTot = getCartTotals().total;
   const lim = prevCust ? (Number(prevCust.creditLimit) || 0) : 0;
@@ -4104,6 +4199,8 @@ async function loadCustomerPastOrders(forceRefresh) {
       </div>
       <div style="color:#374151;font-size:11px;line-height:1.4;margin-bottom:6px;">${itemsTxt}</div>
       ${o.remark ? `<div style="font-size:11px;color:#4b5563;margin-bottom:4px;"><strong>Remark:</strong> ${escHtml(o.remark)}</div>` : ''}
+      ${(o.cartons || o.transportName) ? `<div style="background:#eff6ff;color:#1e3a8a;padding:4px 7px;border-radius:6px;font-size:11px;margin-bottom:5px;"><strong>🚚 Dispatch:</strong> ${escHtml(o.cartons || '')} ${escHtml(o.transportName || '')}</div>` : ''}
+      <div style="font-size:11px;margin-bottom:4px;">${(() => { const t = Number(o.totalAmt) || 0, p = Number(o.paidAmt) || 0, r = Number(o.returnAmt) || 0, bk = Math.max(0, t - p - r); return st === "Cancelled" ? '<span class="badge badge-gray">Cancelled</span>' : (bk === 0 && t > 0 ? '<span class="badge badge-grn">✓ Paid</span>' : `<span class="badge badge-grn">Jama: ₹${p}</span> <span class="badge badge-red">Baki: ₹${bk}</span>`); })()}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
         <span style="font-weight:700;color:var(--p);">Total: ₹${o.totalAmt} (${o.totalPcs} pcs)</span>
         <button type="button" class="btn-sm" style="background:var(--s);" onclick="repeatCustomerOrder(${idx})">🔄 Repeat Order</button>
@@ -4229,7 +4326,9 @@ async function sendCustomerOrder() {
   btn.innerText = isField ? "Save Market Order" : "Place Order & Notify on WhatsApp"; btn.disabled = false;
 
   if (isField) {
+    if (!savedOffline) { orders.unshift({ id: "loc_" + Date.now(), ...newOrdData, _createdMs: Date.now(), createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } }); }
     clearPendingShopOrder();
+    updateFieldScoreBar();
     showToast(savedOffline ? "⏳ Saved Offline! Upload when online." : `✓ Order saved for ${cName}!`);
     return;
   }
@@ -4448,7 +4547,7 @@ async function handleFirmImgUpload(e, kind) {
 
 function resetFirmForm() {
   tempFirmLogo = ""; tempFirmSign = "";
-  ["editFirmId","newFirmName","newFirmPrefix","newFirmAddress","newFirmGstin","newFirmMobile","newFirmBank","newFirmAcc","newFirmIfsc","newFirmUpi","newFirmLogoFile","newFirmSignFile"].forEach(id => {
+  ["editFirmId","newFirmName","newFirmPrefix","newFirmNextInvNo","newFirmAddress","newFirmGstin","newFirmMobile","newFirmBank","newFirmAcc","newFirmIfsc","newFirmUpi","newFirmLogoFile","newFirmSignFile"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
@@ -4464,6 +4563,7 @@ function editBillingFirm(id) {
   document.getElementById("editFirmId").value = f.id;
   document.getElementById("newFirmName").value = f.name || "";
   document.getElementById("newFirmPrefix").value = f.prefix || "INV";
+  const nInvEl = document.getElementById("newFirmNextInvNo"); if (nInvEl) nInvEl.value = String(Number(f.nextInvNo) || 1);
   document.getElementById("newFirmAddress").value = f.address || "";
   document.getElementById("newFirmGstin").value = f.gstin || "";
   document.getElementById("newFirmMobile").value = f.mobile || "";
@@ -4491,13 +4591,15 @@ async function addBillingFirm() {
   const upiId = (document.getElementById("newFirmUpi").value || "").trim();
   if (!name) { alert("Firm Name is required."); return; }
   const list = Array.isArray(appSettings.firms) ? [...appSettings.firms] : [];
+  const rawNextInv = parseInt((document.getElementById("newFirmNextInvNo") || {}).value, 10);
+  const nextInvVal = (!isNaN(rawNextInv) && rawNextInv >= 1) ? rawNextInv : null;
   if (editId) {
     const idx = list.findIndex(x => x.id === editId);
     if (idx !== -1) {
-      list[idx] = { ...list[idx], name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, logo: tempFirmLogo || list[idx].logo || "", sign: tempFirmSign || list[idx].sign || "" };
+      list[idx] = { ...list[idx], name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, nextInvNo: nextInvVal || Number(list[idx].nextInvNo) || 1, logo: tempFirmLogo || list[idx].logo || "", sign: tempFirmSign || list[idx].sign || "" };
     }
   } else {
-    list.push({ id: "fm_" + Date.now(), name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, logo: tempFirmLogo, sign: tempFirmSign, nextInvNo: 1 });
+    list.push({ id: "fm_" + Date.now(), name, prefix, address, gstin, mobile, bankName, accNo, ifsc, upiId, logo: tempFirmLogo, sign: tempFirmSign, nextInvNo: nextInvVal || 1 });
   }
   await db.collection("settings").doc("config").set({ firms: list }, { merge: true });
   appSettings.firms = list;
@@ -4845,8 +4947,13 @@ function openAdminOrderEdit(idx) {
   document.getElementById("aoEwayNo").value = o.ewayBillNo || "";
   document.getElementById("aoGstFields").classList.toggle("hidden", o.billType !== "GST");
 
+  const existingV = Array.isArray(o.voucherCodes) ? o.voucherCodes : (o.voucherCode ? String(o.voucherCode).split(",").map(x => x.trim()).filter(Boolean) : []);
+  editingOrderVouchers = existingV.map(code => vouchers.find(v => String(v.code).toUpperCase() === String(code).toUpperCase()) || { code, discType: "flat", discount: 0, minOrder: 0, _legacy: true });
+  populateAoVoucherDropdown();
+  renderAoAppliedVouchers();
   document.getElementById("aoDiscPct").value = o.discountPct || 0;
-  document.getElementById("aoDiscFlat").value = o.discountFlat || (o.discountPct ? 0 : (o.discountAmt || 0));
+  const legacyVDisc = (existingV.length && !o.discountFlat && !o.discountPct) ? 0 : (o.discountFlat || (o.discountPct ? 0 : (o.discountAmt || 0)));
+  document.getElementById("aoDiscFlat").value = o.voucherDiscAmt !== undefined ? (o.discountFlat || 0) : legacyVDisc;
   document.getElementById("aoExtraCharge").value = o.extraCharge || 0;
   document.getElementById("aoCartons").value = o.cartons || "";
   document.getElementById("aoTransport").value = o.transportName || "";
@@ -5051,10 +5158,14 @@ function recalcAdminOrder() {
 
   const pct = Number(document.getElementById("aoDiscPct").value) || 0;
   const flat = Number(document.getElementById("aoDiscFlat").value) || 0;
+  let rawSub = 0;
+  tempItems.forEach(t => { rawSub += (Number(t.qty) || 0) * (Number(t.price) || 0); });
+  const vDisc = getEditingOrderVoucherDiscount(rawSub);
   const extra = Number(document.getElementById("aoExtraCharge").value) || 0;
   const isGst = document.getElementById("aoBillType").value === "GST";
   const gstMode = document.getElementById("aoGstMode").value || "EXCL";
-  const g = computeMultiGstOrderTotals(tempItems, pct, flat, extra, isGst, gstMode);
+  const g = computeMultiGstOrderTotals(tempItems, pct, flat + vDisc, extra, isGst, gstMode);
+  renderAoAppliedVouchers(rawSub);
   const estProfit = costTotal > 0 ? Math.round((g.sub - g.discTotal) - costTotal) : 0;
 
   document.getElementById("aoPcs").innerText = pcs;
@@ -5127,10 +5238,14 @@ async function saveAdminOrder(sendWA) {
 
     const pct = Number(document.getElementById("aoDiscPct").value) || 0;
     const flat = Number(document.getElementById("aoDiscFlat").value) || 0;
+    let rawSub = 0;
+    updatedItems.forEach(it => { rawSub += (Number(it.qty) || 0) * (Number(it.price) || 0); });
+    const vDiscAmt = getEditingOrderVoucherDiscount(rawSub);
+    const vCodesList = editingOrderVouchers.map(v => v.code);
     const extraCharge = Number(document.getElementById("aoExtraCharge").value) || 0;
     const cartons = document.getElementById("aoCartons").value.trim();
     const transportName = document.getElementById("aoTransport").value.trim();
-    const g = computeMultiGstOrderTotals(updatedItems, pct, flat, extraCharge, isGst, gstMode);
+    const g = computeMultiGstOrderTotals(updatedItems, pct, flat + vDiscAmt, extraCharge, isGst, gstMode);
     const nowMs = Date.now();
 
     if (isGst && !o.invoiceNo && firmId) {
@@ -5152,7 +5267,7 @@ async function saveAdminOrder(sendWA) {
       billType, firmId, invoiceNo, gstPct, gstMode, gstTaxType, ewayBillNo,
       taxableAmt: g.taxable, gstAmt: g.gstAmt, gstSlabs: g.slabs, roundOff: g.roundOff,
       items: updatedItems, totalPcs, subtotal: g.sub, discountPct: pct, discountFlat: flat,
-      discountAmt: g.discTotal, extraCharge, cartons, transportName, totalAmt: g.finalAmt,
+      discountAmt: g.discTotal, voucherDiscAmt: vDiscAmt, voucherCodes: vCodesList, voucherCode: vCodesList.join(", "), extraCharge, cartons, transportName, totalAmt: g.finalAmt,
       updatedAtMs: nowMs
     };
     await db.collection("orders").doc(o.id).update(upd);
@@ -5997,6 +6112,20 @@ async function toggleStock(id, curOos) {
   renderAdminProducts();
   bumpCatalogMeta("lastProdUpdate");
   saveCatalogSnapshotToCache();
+  if (curOos && p) {
+    const waiting = [];
+    orders.forEach(o => {
+      if (o.status !== "Hold") return;
+      (o.items || []).forEach(it => {
+        if ((it.prodId && it.prodId === p.id) || (it.name && it.name.toLowerCase() === p.name.toLowerCase())) {
+          waiting.push(`• ${o.customerName || 'Party'} (${o.mobile || '-'}): ${it.qty} pcs`);
+        }
+      });
+    });
+    if (waiting.length) {
+      alert(`🔔 HOLD MAAL ALERT!\n"${p.name}" ab In Stock ho gaya hai.\n\nIn customers ka maal Hold mein pending hai:\n${waiting.join("\n")}\n\nOrders → Hold tab mein jaakar bill bana dein!`);
+    }
+  }
 }
 
 function fillProdFormFromObj(p, isEdit) {
@@ -6184,8 +6313,9 @@ function renderAdminProducts() {
 
   const list = getFilteredAdminProducts();
   updateBulkSelCountUI();
+  const visibleList = list.slice(0, adminProdPageLimit);
 
-  document.getElementById("adminProdList").innerHTML = list.length ? list.map((p, idx) => {
+  document.getElementById("adminProdList").innerHTML = visibleList.length ? visibleList.map((p, idx) => {
     const fVals = getProductFilterValues(p);
     const fBadges = fVals.map(v => `<span class="badge badge-pur">${escHtml(v)}</span>`).join(" ");
     const isSel = selectedProdIds.has(p.id);
@@ -6219,21 +6349,59 @@ function renderAdminProducts() {
         </div>
       </div>
     </div>`;
-  }).join("") : `<p style="color:var(--m);font-size:13px;">No products found.</p>`;
+  }).join("") + (list.length > visibleList.length ? `<button type="button" class="load-more-btn" onclick="loadMoreAdminProducts()">⬇️ Show More Products (${visibleList.length} / ${list.length})</button>` : "") : `<p style="color:var(--m);font-size:13px;">No products found.</p>`;
 }
 
 // --- CATEGORIES: ORDER ARRANGE (↑/↓) & SEASONAL LIVE/OFF SWITCH ---
+function resetCategoryForm() {
+  const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setV("editCatId", ""); setV("catName", ""); setV("catPass", ""); setV("catHsn", ""); setV("catGstPct", "0");
+  const t = document.getElementById("catFormTitle"); if (t) t.innerText = "Add Category & Rate Password";
+  const b = document.getElementById("catSaveBtn"); if (b) b.innerText = "Save Category";
+  const cb = document.getElementById("catCancelEditBtn"); if (cb) cb.classList.add("hidden");
+}
+
+function editCategory(id) {
+  const c = categories.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById("editCatId").value = c.id;
+  document.getElementById("catName").value = c.name || "";
+  document.getElementById("catPass").value = c.password || "";
+  if (document.getElementById("catHsn")) document.getElementById("catHsn").value = c.hsn || "";
+  if (document.getElementById("catGstPct")) document.getElementById("catGstPct").value = String(Number(c.gstPct) || 0);
+  const t = document.getElementById("catFormTitle"); if (t) t.innerText = `Edit Category: ${c.name}`;
+  const b = document.getElementById("catSaveBtn"); if (b) b.innerText = "Update Category";
+  const cb = document.getElementById("catCancelEditBtn"); if (cb) cb.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 async function saveCategory() {
+  const editId = (document.getElementById("editCatId") || {}).value || "";
   const name = document.getElementById("catName").value.trim(), password = document.getElementById("catPass").value.trim();
   const hsn = (document.getElementById("catHsn") ? document.getElementById("catHsn").value.trim() : "");
   const gstPct = Number((document.getElementById("catGstPct") || {}).value) || 0;
   if (!name || !password) { alert("Category name and password are required."); return; }
-  const maxOrd = categories.length ? Math.max(...categories.map(c => c._order || 0)) : 0;
-  const sortOrder = Math.max(Date.now(), maxOrd) + 100;
-  await db.collection("categories").add({ name, password, hsn, gstPct, offSeason: false, sortOrder, filterGroups: [], createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-  document.getElementById("catName").value = ""; document.getElementById("catPass").value = "";
-  if (document.getElementById("catHsn")) document.getElementById("catHsn").value = "";
-  await loadCategories(); bumpCatalogMeta("lastCatUpdate"); saveCatalogSnapshotToCache(); showToast("✓ Category saved!");
+  if (editId) {
+    const oldCat = categories.find(x => x.id === editId);
+    const oldName = oldCat ? oldCat.name : "";
+    await db.collection("categories").doc(editId).update({ name, password, hsn, gstPct });
+    if (oldName && oldName !== name) {
+      const nowMs = Date.now();
+      const matchingProds = products.filter(p => p.categoryId === editId);
+      if (matchingProds.length) {
+        await Promise.all(matchingProds.map(p => { p.categoryName = name; p.updatedAtMs = nowMs; return db.collection("products").doc(p.id).update({ categoryName: name, updatedAtMs: nowMs }).catch(() => {}); }));
+        bumpCatalogMeta("lastProdUpdate");
+      }
+    }
+    resetCategoryForm();
+    await loadCategories(); renderAdminProducts(); bumpCatalogMeta("lastCatUpdate"); saveCatalogSnapshotToCache(); showToast(`✓ Category "${name}" updated!`);
+  } else {
+    const maxOrd = categories.length ? Math.max(...categories.map(c => c._order || 0)) : 0;
+    const sortOrder = Math.max(Date.now(), maxOrd) + 100;
+    await db.collection("categories").add({ name, password, hsn, gstPct, offSeason: false, sortOrder, filterGroups: [], createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    resetCategoryForm();
+    await loadCategories(); bumpCatalogMeta("lastCatUpdate"); saveCatalogSnapshotToCache(); showToast("✓ Category saved!");
+  }
 }
 
 async function moveCategoryStep(id, dir) {
@@ -6313,6 +6481,7 @@ function renderAdminCategories() {
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:4px;flex-wrap:wrap;">
+        <button class="btn-sm" style="background:var(--p);" onclick="editCategory('${c.id}')">Edit</button>
         <button class="btn-sm" style="background:#0369a1;" onclick="editCatHsnGst('${c.id}')">HSN/GST</button>
         <button class="btn-sm" style="background:${c.offSeason ? '#6b7280' : '#0f766e'};" onclick="toggleCategorySeason('${c.id}', ${!!c.offSeason})">${c.offSeason ? 'Off' : 'Live'}</button>
         <button class="btn-sm" style="background:var(--s);" onclick="copyCategoryLink('${escJsAttr(c.name)}','${escJsAttr(c.password)}')">Share</button>
@@ -6606,13 +6775,10 @@ function openUserWaModal(mob, name) {
   const waNum = n.length === 10 ? "91" + n : n;
   const url = window.location.origin + window.location.pathname;
   const catsHtml = categories.map(c => {
-    const msg = `Namaste ${name || 'Ji'},
-*${appSettings.shopName} - ${c.name} Catalog*
-Link: ${url}?pass=${encodeURIComponent(c.password || '')}
-Rate Password: *${c.password || ''}*`;
-    return `<button type="button" class="btn" style="background:#0f766e;text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}?text=${encodeURIComponent(msg)}','_blank');closeActiveModal('userWaModal');">🔑 ${escHtml(c.name)} (Pass: ${escHtml(c.password)})</button>`;
+    const msg = `Namaste ${name || 'Ji'},\n*${appSettings.shopName} - ${c.name} Catalog*\nLink: ${url}?pass=${encodeURIComponent(c.password || '')}\nRate Password: *${c.password || ''}*`;
+    return `<button type="button" class="btn" style="background:#0f766e;text-align:left;padding:10px 12px;" onclick="closeActiveModal('userWaModal');openWhatsAppChooser('${escJsAttr(n)}','${escJsAttr(msg)}','${escJsAttr(name || n)}');">🔑 ${escHtml(c.name)} (Pass: ${escHtml(c.password)})</button>`;
   }).join("");
-  const normalBtn = `<button type="button" class="btn btn-s" style="text-align:left;padding:10px 12px;" onclick="window.open('https://wa.me/${waNum}','_blank');closeActiveModal('userWaModal');">💬 Open Normal WhatsApp Chat</button>`;
+  const normalBtn = `<button type="button" class="btn btn-s" style="text-align:left;padding:10px 12px;" onclick="closeActiveModal('userWaModal');openWhatsAppChooser('${escJsAttr(n)}','','${escJsAttr(name || n)}');">💬 Open Normal WhatsApp Chat</button>`;
   document.getElementById("uwaCatBtns").innerHTML = catsHtml + normalBtn;
   openTrackedModal("userWaModal");
 }
@@ -6665,11 +6831,29 @@ function renderAdminCustomers() {
 }
 
 async function deleteOrder(id) {
-  if (!confirm("Delete this order?")) return;
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  const desc = `${o.customerName || 'Party'} — ₹${o.totalAmt || 0}${o.invoiceNo ? ' (' + o.invoiceNo + ')' : ''}`;
+  if (!confirm(`⚠️ Confirm Delete Order?\n\n${desc}\n\nKya aap sach mein is order ko delete karna chahte hain?`)) return;
   const nowMs = Date.now();
   await db.collection("orders").doc(id).update({ deleted: true, updatedAtMs: nowMs }).catch(() => db.collection("orders").doc(id).delete());
   orders = orders.filter(x => x.id !== id);
   document.getElementById("totalOrdCount").innerText = orders.length;
+  if (o.billType === "GST" && o.firmId && o.invoiceNo) {
+    const fIdx = (appSettings.firms || []).findIndex(f => f.id === o.firmId);
+    if (fIdx !== -1) {
+      const f = appSettings.firms[fIdx];
+      const curNext = Number(f.nextInvNo) || 1;
+      const expectedLast = `${f.prefix || 'INV'}-${String(Math.max(1, curNext - 1)).padStart(3, '0')}`;
+      if (curNext > 1 && String(o.invoiceNo).toUpperCase() === expectedLast.toUpperCase()) {
+        if (confirm(`Invoice ${o.invoiceNo} delete ho gaya hai.\nKya "${f.name}" ka Next Invoice No. wapas ${f.prefix}-${String(curNext - 1).padStart(3, '0')} set kar dein?`)) {
+          appSettings.firms[fIdx].nextInvNo = curNext - 1;
+          await db.collection("settings").doc("config").set({ firms: appSettings.firms }, { merge: true }).catch(() => {});
+          renderAdminFirms();
+        }
+      }
+    }
+  }
   saveAdminSnapshotToCache();
   renderAdminOrders();
   showToast("✓ Order deleted");
@@ -6846,8 +7030,7 @@ function sendPaymentReminderWA(ordIdx) {
   const msg = `Namaste ${o.customerName || 'Ji'},\n${appSettings.shopName} se aapke bill${dt ? ' (' + dt + ')' : ''} ka payment reminder:\n\nTotal Bill: ₹${total}${paid > 0 ? '\nJama: ₹' + paid : ''}\nBaki Rakam: ₹${baki}\n\nKripya baki payment jaldi clear kar dein. Dhanyawad!`;
   const n = String(o.mobile || "").replace(/\D/g, "");
   if (n.length < 10) { alert("Mobile number is not saved in this order."); return; }
-  const waNum = n.length === 10 ? "91" + n : n;
-  window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
+  openWhatsAppChooser(n, msg, o.customerName || n);
 }
 
 function sendDispatchMsgWA(ordIdx) {
@@ -6870,8 +7053,7 @@ function sendDispatchMsgWA(ordIdx) {
   const msg = `Namaste ${o.customerName || 'Ji'},\nAapka order (${nag})${tr ? ' ' + tr + ' se' : ''} dispatch kar diya gaya hai.\nFinal Bill: ₹${o.totalAmt} (${o.totalPcs} pcs)\n\n— ${appSettings.shopName}`;
   const n = String(o.mobile || "").replace(/\D/g, "");
   if (n.length < 10) { alert("Mobile number is not saved in this order."); return; }
-  const waNum = n.length === 10 ? "91" + n : n;
-  window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
+  openWhatsAppChooser(n, msg, o.customerName || n);
 }
 
 function openPickingListModal() {
@@ -7059,7 +7241,7 @@ function renderVasooliBody() {
         <button type="button" class="btn-sm" style="background:#7c3aed;" onclick="openPartyKhataModal('${escJsAttr(p.mobile)}','${escJsAttr(p.name)}')">📖 Khata</button>
         <button type="button" class="btn-sm" style="background:#0f766e;" onclick="sharePartyStatementImage('${escJsAttr(p.mobile)}','${escJsAttr(p.name)}')">📄 Hisab</button>
         ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;">📞</a>
-        <button type="button" class="btn-sm" style="background:#d97706;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}?text=${encodeURIComponent(waMsg)}','_blank')">💬</button>` : ''}
+        <button type="button" class="btn-sm" style="background:#d97706;" onclick="openWhatsAppChooser('${escJsAttr(n)}','${escJsAttr(waMsg)}','${escJsAttr(p.name)}')">💬</button>` : ''}
       </div>
     </div>`;
   }).join("") : `<p style="color:var(--m);font-size:13px;text-align:center;padding:14px 0;">Koi baki payment pending nahi hai! 🎉</p>`;
@@ -7328,7 +7510,11 @@ function renderAdminOrders() {
     const paid = Number(o.paidAmt) || 0;
     const retA = Number(o.returnAmt) || 0;
     const baki = getOrderBalance(o);
-    const payBadge = st === "Cancelled" ? `<span class="badge badge-gray">CANCELLED</span>` : (baki === 0 ? `<span class="badge badge-grn">PAID</span>` : (paid > 0 ? `<span class="badge badge-org">Baki: ₹${baki}</span>` : `<span class="badge badge-red">UNPAID</span>`));
+    const holdBal = Math.max(0, total - paid - retA);
+    const payBadge = st === "Cancelled" ? `<span class="badge badge-gray">CANCELLED</span>`
+      : (st === "Hold"
+        ? (holdBal === 0 && total > 0 && paid > 0 ? `<span class="badge badge-grn">✅ PAID (Hold)</span>` : (paid > 0 ? `<span class="badge badge-org">⏳ Paid ₹${paid} / Baki ₹${holdBal}</span>` : `<span class="badge badge-red">⏳ UNPAID (Hold)</span>`))
+        : (baki === 0 ? `<span class="badge badge-grn">PAID</span>` : (paid > 0 ? `<span class="badge badge-org">Baki: ₹${baki}</span>` : `<span class="badge badge-red">UNPAID</span>`)));
     const samePartyHolds = st === "Hold" ? getMatchingHoldOrdersForParty(o.mobile, o.customerName, o.id).length : 0;
 
     const itemsHtml = (o.items || []).map((i, k) => {
@@ -7379,6 +7565,7 @@ function renderAdminOrders() {
         ${baki > 0 ? `<button type="button" class="btn-sm" style="background:#64748b;padding:4px 8px;" onclick="setOrderDueDate(${idx})">📅 Due</button><button type="button" class="btn-sm" style="background:#d97706;padding:4px 8px;" onclick="sendPaymentReminderWA(${idx})">💬 Reminder</button>` : ''}
         <button type="button" class="btn-sm" style="background:#9333ea;padding:4px 8px;" onclick="recordSalesReturn(${idx})">↩️ Return</button>
         <button type="button" class="btn-sm" style="background:#4f46e5;padding:4px 8px;" onclick="sendDispatchMsgWA(${idx})">🚚 Dispatch</button>
+        ${st === "Hold" ? `<button type="button" class="btn-sm" style="background:${paid >= total && total > 0 ? '#dc2626' : '#16a34a'};padding:4px 8px;" onclick="toggleHoldPaidStatus(${idx})">${paid >= total && total > 0 ? '↩️ Mark Unpaid' : '✅ Mark Hold Paid'}</button>` : ''}
         ${st === "Hold" && o.sourceOrderId ? `<button type="button" class="btn-sm" style="background:#0f766e;padding:4px 8px;" onclick="restoreHoldToOriginalOrder(${idx})">↩️ Restore Old Bill</button>` : ''}
         ${st === "Hold" && samePartyHolds > 0 ? `<button type="button" class="btn-sm" style="background:#b45309;padding:4px 8px;" onclick="mergeAllHoldOrdersForParty(${idx})">🔗 Merge All (${samePartyHolds + 1})</button>` : ''}
       </div>
@@ -7397,7 +7584,8 @@ async function saveSettings() {
     strictSet: document.getElementById("ctrlStrictSet").checked,
     fieldBothMandatory: !!(document.getElementById("ctrlFieldBothMandatory") && document.getElementById("ctrlFieldBothMandatory").checked),
     mandatoryStaffGps: !!(document.getElementById("ctrlMandatoryGps") && document.getElementById("ctrlMandatoryGps").checked),
-    billFooter: (document.getElementById("setBillFooter") ? document.getElementById("setBillFooter").value.trim() : "")
+    billFooter: (document.getElementById("setBillFooter") ? document.getElementById("setBillFooter").value.trim() : ""),
+    waPref: (document.getElementById("setWaPref") ? document.getElementById("setWaPref").value : "ask")
   };
   if (upLogoImg) data.logo = upLogoImg;
   await db.collection("settings").doc("config").set(data, { merge: true });
@@ -7771,6 +7959,7 @@ async function saveMarketVisitNote() {
     saveAdminSnapshotToCache();
     closeActiveModal("visitNoteModal");
     updateTodayTasksBadge();
+    updateFieldScoreBar();
     showToast(saveToDir ? "✓ Visit + Permanent Shop saved!" : (autoUpdatedShop ? "✓ Visit saved + Shop GPS locked!" : "✓ Shop visit saved!"));
   } catch (e) {
     const q = getPendingOfflineVisits();
@@ -7820,7 +8009,7 @@ function renderVisitsListBody() {
       <div style="display:flex;gap:4px;flex-wrap:wrap;">
         ${v.lat && v.lng ? `<a href="${makeGoogleMapsUrl(v.lat, v.lng)}" target="_blank" class="btn-sm" style="background:#0f766e;text-decoration:none;padding:3px 8px;">🗺️ Map</a>` : ''}
         ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;padding:3px 8px;">📞 Call</a>
-        <button type="button" class="btn-sm" style="background:var(--s);padding:3px 8px;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}','_blank')">💬 WA</button>` : ''}
+        <button type="button" class="btn-sm" style="background:var(--s);padding:3px 8px;" onclick="openWhatsAppChooser('${escJsAttr(n)}','','${escJsAttr(v.shopName || '')}')">💬 WA</button>` : ''}
         ${!v.done ? `<button type="button" class="btn-sm" style="background:#4f46e5;padding:3px 8px;" onclick="markVisitDone('${escHtml(v.id)}')">✓ Mark Done</button>` : `<span class="badge badge-grn">Done ✓</span>`}
       </div>
     </div>`;
@@ -8734,7 +8923,16 @@ function openAddShopForm(editId) {
   }
   renderShopFormCheckboxes(initTypes, initCats);
   renderShopProdTickList();
-  document.getElementById("addShopFormBox").classList.remove("hidden");
+  const ptSec = document.getElementById("sdProdTickSection");
+  if (ptSec) ptSec.classList.add("hidden");
+  const fBox = document.getElementById("addShopFormBox");
+  fBox.classList.remove("hidden");
+  const modalBox = document.querySelector("#shopsDirModal .modal");
+  if (modalBox && !document.getElementById("shopsDirModal").classList.contains("hidden")) {
+    modalBox.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    fBox.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function closeAddShopForm() {
@@ -8854,9 +9052,7 @@ async function quickSetShopGpsAtLocation(shopId) {
 
 function triggerQuickShopPhoto(shopId) {
   quickPhotoTargetShopId = shopId;
-  const inp = document.getElementById("quickShopPhotoInput");
-  inp.value = "";
-  inp.click();
+  openInAppCamera("quickShop");
 }
 
 async function handleQuickShopPhoto(e) {
@@ -8954,11 +9150,8 @@ function sendPreTourWaToShop(shopId) {
   if (!s) return;
   const n = String(s.mobile || "").replace(/\D/g, "");
   if (n.length < 10) { alert("Is shop ka mobile number saved nahi hai."); return; }
-  const waNum = n.length === 10 ? "91" + n : n;
-  const msg = `Namaste ${s.ownerName || s.shopName || 'Ji'},
-Kal *${appSettings.shopName}* ki taraf se aapke market (${s.market || 'area'}) mein aa rahe hain.
-Koi naya order, sample ya payment ke liye please bata dein. Dhanyawad!`;
-  window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
+  const msg = `Namaste ${s.ownerName || s.shopName || 'Ji'},\nKal *${appSettings.shopName}* ki taraf se aapke market (${s.market || 'area'}) mein aa rahe hain.\nKoi naya order, sample ya payment ke liye please bata dein. Dhanyawad!`;
+  openWhatsAppChooser(n, msg, s.shopName || n);
 }
 
 async function toggleNearbyShopsSort() {
@@ -9159,7 +9352,8 @@ function renderShopsDirectoryList() {
 
   const body = document.getElementById("shopsDirListBody");
   if (!body) return;
-  body.innerHTML = list.length ? list.map(s => {
+  const visibleShops = list.slice(0, shopsDirPageLimit);
+  body.innerHTML = visibleShops.length ? visibleShops.map(s => {
     const n = String(s.mobile || "").replace(/\D/g, "");
     const doneToday = visitedTodayIds.has(s.id) || visitedTodayNames.has((s.shopName || "").toLowerCase());
     const offSt = getShopOffStatusToday(s);
@@ -9212,11 +9406,11 @@ function renderShopsDirectoryList() {
         <button type="button" class="btn-sm" style="background:#0891b2;padding:4px 7px;" title="Share Shop Location" onclick="shareShopLocationWA('${escHtml(s.id)}')">📤 Loc</button>
         ${!isSalesmanMode && n.length === 10 ? `<button type="button" class="btn-sm" style="background:#d97706;padding:4px 8px;" onclick="openPartyRateModal('${escJsAttr(n)}','${escJsAttr(s.shopName)}')">⭐ Rates</button>` : ''}
         ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;padding:4px 7px;">📞</a>
-        <button type="button" class="btn-sm" style="background:var(--s);padding:4px 7px;" onclick="window.open('https://wa.me/${n.length === 10 ? '91' + n : n}','_blank')">💬</button>
+        <button type="button" class="btn-sm" style="background:var(--s);padding:4px 7px;" onclick="openWhatsAppChooser('${escJsAttr(n)}','','${escJsAttr(s.shopName)}')">💬</button>
         <button type="button" class="btn-sm" style="background:#0369a1;padding:4px 7px;" title="Kal Aa Rahe Hain Message" onclick="sendPreTourWaToShop('${escHtml(s.id)}')">📢 Tour</button>` : ''}
       </div>
     </div>`;
-  }).join("") : `<p style="color:var(--m);font-size:12px;text-align:center;padding:16px 0;">Is filter mein koi shop nahi mili. Upar "+ Add Shop" ya "📇 Phonebook Bulk" se add karein.</p>`;
+  }).join("") + (list.length > visibleShops.length ? `<button type="button" class="load-more-btn" onclick="loadMoreShopsDir()">⬇️ Show More Shops (${visibleShops.length} / ${list.length})</button>` : "") : `<p style="color:var(--m);font-size:12px;text-align:center;padding:16px 0;">Is filter mein koi shop nahi mili. Upar "+ Add Shop" ya "📇 Phonebook Bulk" se add karein.</p>`;
 }
 
 function renderMorningMarketAlertBar() {
@@ -9301,6 +9495,7 @@ async function submitQuickShopVisit(tag) {
     saveAdminSnapshotToCache();
     closeActiveModal("quickVisitModal");
     renderShopsDirectoryList();
+    updateFieldScoreBar();
     showToast(`✓ Quick Visit saved (${tag})!`);
   } catch (e) {
     alert("Quick Visit Error: " + e.message);
@@ -10136,6 +10331,7 @@ async function saveFieldCollectionEntry() {
     ["fcMobile","fcShopName","fcAmt","fcNote","fcPhotoFile"].forEach(id => document.getElementById(id).value = "");
     document.getElementById("fcPhotoPreview").classList.add("hidden");
     renderMyTodayCollections();
+    updateFieldScoreBar();
     showToast(`✓ ₹${amt} (${mode}) Vasooli saved!`);
   } catch (e) {
     alert("Collection Save Error: " + e.message);
@@ -11138,6 +11334,318 @@ function renderAdminStaffTab() {
       </div>`;
     }).join("") : `<p style="color:var(--m);font-size:12px;text-align:center;padding:16px 0;">Pehle Profiles tab mein staff add karein.</p>`;
   }
+}
+
+
+// =========================================================================
+// V11 ENGINE: IN-APP LIVE CAMERA, WA BUSINESS/PERSONAL CHOOSER, PAGINATION,
+// ADMIN ORDER VOUCHERS, HOLD PAID TOGGLE, FIELD SCORE BAR & OOS INQUIRY
+// =========================================================================
+let adminProdPageLimit = 50;
+let shopsDirPageLimit = 50;
+let editingOrderVouchers = [];
+
+function loadMoreAdminProducts() {
+  adminProdPageLimit += 50;
+  renderAdminProducts();
+}
+
+function loadMoreShopsDir() {
+  shopsDirPageLimit += 50;
+  renderShopsDirectoryList();
+}
+
+let inAppCamStream = null;
+let inAppCamTarget = "";
+let inAppCamFacing = "environment";
+
+function stopInAppCamera() {
+  if (inAppCamStream) {
+    try { inAppCamStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    inAppCamStream = null;
+  }
+  const v = document.getElementById("inAppCamVideo");
+  if (v) v.srcObject = null;
+}
+
+async function openInAppCamera(target, facing) {
+  inAppCamTarget = target || "";
+  inAppCamFacing = facing || "environment";
+  const titles = { duty: "📷 Duty / Bike Meter Photo", visit: "📷 Shop Visit Photo", shopDir: "📷 Shop Board Photo", quickShop: "📷 Shop Board Photo", collection: "📷 Vasooli / Receipt Photo", expense: "📷 Kharcha Bill Photo" };
+  const tEl = document.getElementById("inAppCamTitle");
+  if (tEl) tEl.innerText = titles[inAppCamTarget] || "📷 Live Camera";
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    fallbackGalleryFromCam();
+    return;
+  }
+  stopInAppCamera();
+  openTrackedModal("inAppCamModal");
+  try {
+    inAppCamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: inAppCamFacing }, width: { ideal: 720 }, height: { ideal: 960 } },
+      audio: false
+    });
+    const v = document.getElementById("inAppCamVideo");
+    if (v) {
+      v.srcObject = inAppCamStream;
+      await v.play().catch(() => {});
+    }
+  } catch (e) {
+    closeActiveModal("inAppCamModal");
+    showToast("Camera permission nahi mili — Gallery khol rahe hain");
+    fallbackGalleryFromCam();
+  }
+}
+
+async function flipInAppCamera() {
+  inAppCamFacing = inAppCamFacing === "environment" ? "user" : "environment";
+  await openInAppCamera(inAppCamTarget, inAppCamFacing);
+}
+
+function fallbackGalleryFromCam() {
+  const target = inAppCamTarget;
+  closeActiveModal("inAppCamModal");
+  const idMap = { duty: "dutyPhotoFile", visit: "vnPhotoFile", shopDir: "sdPhotoFile", quickShop: "quickShopPhotoInput", collection: "fcPhotoFile", expense: "expPhotoFile" };
+  const inp = document.getElementById(idMap[target]);
+  if (inp) { inp.value = ""; inp.click(); }
+}
+
+async function captureInAppCameraPhoto() {
+  const v = document.getElementById("inAppCamVideo");
+  if (!v || !v.videoWidth) { alert("Camera ready nahi hai — 1 second rukein."); return; }
+  const maxW = (inAppCamTarget === "visit" || inAppCamTarget === "shopDir" || inAppCamTarget === "quickShop") ? 450 : 380;
+  const s = Math.min(1, maxW / v.videoWidth);
+  const c = document.createElement("canvas");
+  c.width = Math.round(v.videoWidth * s);
+  c.height = Math.round(v.videoHeight * s);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  let b64 = "";
+  try {
+    const wp = c.toDataURL("image/webp", 0.58);
+    if (wp && wp.startsWith("data:image/webp")) b64 = wp;
+  } catch (e) {}
+  if (!b64) b64 = c.toDataURL("image/jpeg", 0.6);
+
+  const target = inAppCamTarget;
+  closeActiveModal("inAppCamModal");
+
+  if (target === "duty") {
+    tempDutyPhoto = b64;
+    const pr = document.getElementById("dutyPhotoPreview");
+    if (pr) { pr.src = b64; pr.classList.remove("hidden"); }
+    showToast("✓ Photo captured (~15KB WebP)");
+  } else if (target === "visit") {
+    tempVisitPhoto = b64;
+    const pr = document.getElementById("vnPhotoPreview");
+    if (pr) { pr.src = b64; pr.classList.remove("hidden"); }
+    showToast("✓ Visit photo captured (~15KB)");
+  } else if (target === "shopDir") {
+    tempShopPhoto = b64;
+    const pr = document.getElementById("sdPhotoPreview");
+    if (pr) { pr.src = b64; pr.classList.remove("hidden"); }
+    showToast("✓ Shop photo captured (~15KB)");
+  } else if (target === "collection") {
+    tempColPhoto = b64;
+    const pr = document.getElementById("fcPhotoPreview");
+    if (pr) { pr.src = b64; pr.classList.remove("hidden"); }
+    showToast("✓ Photo captured (~15KB)");
+  } else if (target === "expense") {
+    tempExpPhoto = b64;
+    const pr = document.getElementById("expPhotoPreview");
+    if (pr) { pr.src = b64; pr.classList.remove("hidden"); }
+    showToast("✓ Bill photo captured (~15KB)");
+  } else if (target === "quickShop" && quickPhotoTargetShopId) {
+    const sid = quickPhotoTargetShopId;
+    const sh = shops.find(x => x.id === sid);
+    if (sh) {
+      const nowMs = Date.now();
+      await db.collection("shops").doc(sid).update({ photo: b64, updatedAtMs: nowMs }).catch(() => {});
+      sh.photo = b64; sh.updatedAtMs = nowMs;
+      bumpFieldMeta();
+      saveAdminSnapshotToCache();
+      renderShopsDirectoryList();
+      showToast(`✓ Board photo saved for ${sh.shopName}!`);
+    }
+  }
+}
+
+let pendingWaAction = { mobile: "", msg: "", label: "" };
+
+function openWaAppDirect(mobile, msg, appKind) {
+  const n = String(mobile || "").replace(/\D/g, "");
+  const waNum = n.length === 10 ? "91" + n : n;
+  const encMsg = encodeURIComponent(msg || "");
+  const webUrl = waNum ? `https://wa.me/${waNum}${msg ? '?text=' + encMsg : ''}` : `https://wa.me/?text=${encMsg}`;
+  const isAndroid = /Android/i.test(navigator.userAgent || "");
+  if (isAndroid && waNum) {
+    const pkg = appKind === "business" ? "com.whatsapp.w4b" : "com.whatsapp";
+    const intentUrl = `intent://send?phone=${waNum}${msg ? '&text=' + encMsg : ''}#Intent;scheme=whatsapp;package=${pkg};S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
+    window.location.href = intentUrl;
+    return;
+  }
+  window.open(webUrl, "_blank");
+}
+
+function openWhatsAppChooser(mobile, msg, label) {
+  const pref = appSettings.waPref || "ask";
+  if (pref === "business" || pref === "personal") {
+    openWaAppDirect(mobile, msg, pref);
+    return;
+  }
+  pendingWaAction = { mobile: mobile || "", msg: msg || "", label: label || "" };
+  const tEl = document.getElementById("waChooserTitle");
+  const sEl = document.getElementById("waChooserSub");
+  if (tEl) tEl.innerText = label ? `💬 WhatsApp: ${label}` : "💬 Choose WhatsApp";
+  if (sEl) sEl.innerText = mobile ? `Number: ${mobile} — Direct chat khulegi:` : "Choose WhatsApp app:";
+  openTrackedModal("waChooserModal");
+}
+
+function launchChosenWhatsApp(appKind) {
+  closeActiveModal("waChooserModal");
+  openWaAppDirect(pendingWaAction.mobile, pendingWaAction.msg, appKind);
+}
+
+function openBillCustomerDirectWA(appKind) {
+  const mob = String((currentPreviewMeta && currentPreviewMeta.mobile) || "").replace(/\D/g, "");
+  if (mob.length < 10) {
+    alert("Is bill mein customer ka 10-digit mobile number saved nahi hai.");
+    return;
+  }
+  triggerBillPreviewDownload();
+  showToast("📥 Bill downloaded! Customer chat khul rahi hai — attach karke bhej dein.");
+  setTimeout(() => {
+    openWaAppDirect(mob, currentPreviewMeta.text || "", appKind);
+  }, 450);
+}
+
+function populateAoVoucherDropdown() {
+  const sel = document.getElementById("aoVoucherSel");
+  if (!sel) return;
+  sel.innerHTML = `<option value="">-- Select Voucher (${vouchers.length}) --</option>` + vouchers.map(v => {
+    const dStr = v.discType === "flat" ? `Flat ₹${v.discount}` : `${v.discount}%`;
+    return `<option value="${escHtml(v.code)}">${escHtml(v.code)} (${dStr} • Min ₹${v.minOrder}${v.firstTimeOnly ? ' • 1st Order' : ''})</option>`;
+  }).join("");
+}
+
+function getEditingOrderVoucherDiscount(sub) {
+  let tot = 0;
+  editingOrderVouchers.forEach(v => {
+    if (v._legacy) return;
+    if (sub >= Number(v.minOrder || 0)) tot += calcSingleVoucherDiscount(v, sub);
+  });
+  return Math.min(sub, tot);
+}
+
+function renderAoAppliedVouchers(subOverride) {
+  const box = document.getElementById("aoAppliedVouchersBox");
+  if (!box) return;
+  let sub = subOverride;
+  if (sub === undefined) {
+    sub = 0;
+    editingOrderItems.forEach((it, i) => {
+      const q = Math.max(0, parseInt((document.getElementById("aoQty_" + i) || {}).value, 10) || Number(it.qty) || 0);
+      const r = Math.max(0, Number((document.getElementById("aoRate_" + i) || {}).value) || Number(it.price) || 0);
+      sub += q * r;
+    });
+  }
+  box.innerHTML = editingOrderVouchers.length ? editingOrderVouchers.map(v => {
+    const amt = v._legacy ? 0 : calcSingleVoucherDiscount(v, sub);
+    return `<span class="v-chip-applied">🏷️ ${escHtml(v.code)}${amt > 0 ? ' (-₹' + amt + ')' : ''} <button type="button" onclick="removeVoucherFromAdminOrder('${escJsAttr(v.code)}')">×</button></span>`;
+  }).join("") : `<span style="font-size:10px;color:#64748b;">No voucher applied</span>`;
+}
+
+function applyVoucherToAdminOrder() {
+  const code = (document.getElementById("aoVoucherSel") || {}).value || "";
+  if (!code) { alert("Pehle dropdown se voucher select karein."); return; }
+  const v = vouchers.find(x => String(x.code).toUpperCase() === code.toUpperCase());
+  if (!v) return;
+  if (editingOrderVouchers.some(x => String(x.code).toUpperCase() === v.code.toUpperCase())) {
+    showToast("Voucher pehle se laga hua hai"); return;
+  }
+  const curOrd = orders[editingOrderIdx];
+  const mob = (document.getElementById("aoCustMobile").value || "").replace(/\D/g, "");
+  let sub = 0;
+  editingOrderItems.forEach((it, i) => {
+    const q = Math.max(0, parseInt((document.getElementById("aoQty_" + i) || {}).value, 10) || Number(it.qty) || 0);
+    const r = Math.max(0, Number((document.getElementById("aoRate_" + i) || {}).value) || Number(it.price) || 0);
+    sub += q * r;
+  });
+  if (sub < Number(v.minOrder || 0)) {
+    if (!confirm(`⚠️ Subtotal ₹${sub} hai aur is voucher ka Min Order ₹${v.minOrder} hai.\nPhir bhi lagayein?`)) return;
+  }
+  if (mob.length === 10) {
+    const prevOrds = orders.filter(o => o.id !== (curOrd ? curOrd.id : "") && o.status !== "Cancelled" && String(o.mobile || "").replace(/\D/g, "") === mob);
+    if (v.firstTimeOnly && prevOrds.length > 0) {
+      if (!confirm(`⚠️ Is number (${mob}) par pehle se ${prevOrds.length} order hain (1st Order Only voucher).\nPhir bhi lagayein?`)) return;
+    }
+    if (v.maxUses > 0) {
+      let usedCnt = 0;
+      prevOrds.forEach(o => {
+        const list = Array.isArray(o.voucherCodes) ? o.voucherCodes : String(o.voucherCode || "").split(",").map(s => s.trim());
+        if (list.some(c => c.toUpperCase() === v.code.toUpperCase())) usedCnt++;
+      });
+      if (usedCnt >= v.maxUses) {
+        if (!confirm(`⚠️ Ye customer (${mob}) is voucher ko pehle ${usedCnt} baar use kar chuka hai (Limit: ${v.maxUses}x).\nPhir bhi lagayein?`)) return;
+      }
+    }
+  }
+  editingOrderVouchers.push(v);
+  document.getElementById("aoVoucherSel").value = "";
+  recalcAdminOrder();
+  showToast(`✓ Voucher ${v.code} applied!`);
+}
+
+function removeVoucherFromAdminOrder(code) {
+  editingOrderVouchers = editingOrderVouchers.filter(v => String(v.code).toUpperCase() !== String(code).toUpperCase());
+  recalcAdminOrder();
+}
+
+async function toggleHoldPaidStatus(ordIdx) {
+  const o = orders[ordIdx];
+  if (!o || o.status !== "Hold") return;
+  const total = Number(o.totalAmt) || 0;
+  const curPaid = Number(o.paidAmt) || 0;
+  const markPaid = curPaid < total;
+  const nextPaid = markPaid ? total : 0;
+  const nowMs = Date.now();
+  await db.collection("orders").doc(o.id).update({ paidAmt: nextPaid, updatedAtMs: nowMs });
+  o.paidAmt = nextPaid;
+  o.updatedAtMs = nowMs;
+  saveAdminSnapshotToCache();
+  renderAdminOrders();
+  showToast(markPaid ? "✓ Hold item marked PAID" : "✓ Hold item marked UNPAID");
+}
+
+function updateFieldScoreBar() {
+  const bar = document.getElementById("fieldScoreBar");
+  if (!bar) return;
+  if (!isFieldOrderMode()) { bar.classList.add("hidden"); return; }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date().toDateString();
+  const me = String(activeSalesmanName || "").trim().toLowerCase();
+  const myVisits = visits.filter(v => v.visitDate === todayIso && (!me || String(v.staffName || "").trim().toLowerCase() === me)).length;
+  let myOrds = 0, myOrdAmt = 0;
+  orders.forEach(o => {
+    if (o.status === "Cancelled" || o.status === "Hold") return;
+    const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null;
+    if (!d || d.toDateString() !== todayStr) return;
+    if (me && String(o.orderBy || "").trim().toLowerCase() !== me) return;
+    myOrds++; myOrdAmt += Number(o.totalAmt) || 0;
+  });
+  const myVasooli = collections.filter(c => c.date === todayIso && (!me || String(c.staffName || "").trim().toLowerCase() === me)).reduce((s, x) => s + (Number(x.amt) || 0), 0);
+  bar.innerHTML = `<span>📊 Today: <strong>${myVisits} Visits</strong> • <strong>${myOrds} Orders (₹${myOrdAmt})</strong> • <strong>Vasooli ₹${myVasooli}</strong></span>`;
+  bar.classList.remove("hidden");
+}
+
+function inquireOosProductWA(prodId) {
+  const p = products.find(x => x.id === prodId);
+  if (!p) return;
+  if (!appSettings.whatsapp) { alert("Admin WhatsApp number not set."); return; }
+  const num = appSettings.whatsapp.replace(/\D/g, "");
+  const waNum = num.length === 10 ? "91" + num : num;
+  const msg = `Namaste ${appSettings.shopName},\nMujhe "${p.name}" (${p.categoryName || ''}) ke baare mein jaanna hai — ye stock kab tak aayega?${activeCustName ? '\n— ' + activeCustName : ''}`;
+  window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, "_blank");
 }
 
 initApp();
