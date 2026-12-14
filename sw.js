@@ -1,5 +1,5 @@
-// Raza Traders PWA Service Worker — V12 (Network-First for HTML, Auto-Clean Old Caches)
-const CACHE_NAME = 'raza-traders-v12';
+// Raza Traders PWA Service Worker — V13 (Network-First for HTML, Auto-Clean Old Caches)
+const CACHE_NAME = 'raza-traders-v13';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
