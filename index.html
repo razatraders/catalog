@@ -1915,10 +1915,10 @@ function isInstalledApp() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=12").then(r => { if (r && r.update) r.update(); }).catch(() => {});
+  navigator.serviceWorker.register("sw.js?v=13").then(r => { if (r && r.update) r.update(); }).catch(() => {});
 }
 if ("caches" in window) {
-  caches.keys().then(keys => keys.forEach(k => { if (k !== "raza-traders-v12") caches.delete(k).catch(() => {}); })).catch(() => {});
+  caches.keys().then(keys => keys.forEach(k => { if (k !== "raza-traders-v13") caches.delete(k).catch(() => {}); })).catch(() => {});
 }
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -7192,7 +7192,7 @@ function renderPickingListBody() {
       agg[key].shops.push(`${o.customerName || o.mobile}: ${it.qty}`);
     });
   });
-  const allList = Object.values(agg).sort((a, b) => (ticks[a.key] ? 1 : 0) - (ticks[b.key] ? 1 : 0) || b.totalQty - a.totalQty);
+  const allList = Object.values(agg).sort((a, b) => (b.totalQty - a.totalQty) || String(a.name || "").localeCompare(String(b.name || "")));
   let doneCnt = 0, totPcs = 0, donePcs = 0;
   allList.forEach(item => {
     totPcs += item.totalQty;
