@@ -196,6 +196,11 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 .cam-video{width:100%;max-height:56vh;border-radius:10px;background:#000;object-fit:cover;display:block;margin-bottom:10px}
 .wa-opt-btn{width:100%;padding:12px;border:none;border-radius:9px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
 .load-more-btn{width:100%;padding:10px;border:1px dashed var(--p);border-radius:8px;background:#eff6ff;color:var(--p);font-size:12px;font-weight:700;cursor:pointer;margin-top:8px}
+body.privacy-on .priv-secret{display:none!important}
+.pick-ms-btn{flex:1;padding:6px 7px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1e293b;font-size:11px;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-ms-btn.has-sel{background:#eff6ff;border-color:var(--p);color:var(--p)}
+.pick-tray{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:8px;max-height:175px;overflow-y:auto}
+.quick-party-box{background:#f0fdf4;border:1px solid #86efac;border-radius:9px;padding:7px 9px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -207,6 +212,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <button id="marketOrderBtn" class="btn-sm hidden" style="background:#f59e0b;color:#fff;" onclick="enterMarketOrderMode()">📝 Market Order</button>
     <button id="visitNoteBtn" class="btn-sm hidden" style="background:#7c3aed;color:#fff;" onclick="openVisitNoteModal()">📍 Visit</button>
     <button id="backToAdminBtn" class="btn-sm hidden" style="background:#16a34a;color:#fff;" onclick="exitMarketOrderMode()">← Admin</button>
+    <button id="adminPrivacyBtn" class="btn-sm hidden" title="Party Privacy Mode (Hide NTP & Costs)" onclick="toggleAdminPrivacyMode()">🙈</button>
     <button id="adminRefreshBtn" class="btn-sm hidden" onclick="refreshAllAdminData()">🔄 Refresh</button>
     <button id="logoutBtn" class="btn-sm hidden" onclick="logout()">Logout</button>
   </div>
@@ -274,8 +280,15 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     <button type="button" id="fieldOfflineModeBtn" style="background:#475569;" onclick="toggleFieldOfflineMode()">📶 Online</button>
   </div>
   <div id="fieldScoreBar" class="field-score-bar hidden"></div>
+  <div id="fieldQuickPartyBox" class="quick-party-box hidden">
+    <div style="display:flex;gap:5px;align-items:center;">
+      <input type="text" id="fieldQuickPartyInp" placeholder="🔍 Quick Select Party (Special Rates &amp; Repeat Order)..." oninput="renderFieldQuickPartyList()" onfocus="renderFieldQuickPartyList()" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" />
+    </div>
+    <div id="fieldQuickPartyResults" class="vn-search-list hidden" style="margin:5px 0 0;"></div>
+  </div>
   <div id="activeShopOrderBanner" class="shop-order-bar hidden">
     <span id="activeShopOrderTxt" style="flex:1;"></span>
+    <button type="button" id="activeShopRepeatBtn" class="btn-sm hidden" style="background:#0f766e;padding:4px 7px;font-size:11px;white-space:nowrap;" onclick="repeatActivePartyLastOrder()">🔄 Repeat</button>
     <button type="button" class="btn-sm" style="background:var(--d);padding:4px 8px;" onclick="clearPendingShopOrder()">✕</button>
   </div>
   <div id="custOfflineBar" class="offline-bar hidden">
@@ -302,7 +315,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <button onclick="unlockCurrentCat()">🔓 Unlock Rates</button>
     </div>
     <div class="search-filter-row">
-      <input type="text" id="searchInput" placeholder="Search model or item..." oninput="renderCustomerProducts()" />
+      <input type="text" id="searchInput" placeholder="Search model, item or SKU..." oninput="renderCustomerProducts()" />
       <button id="newOnlyBtn" class="filter-btn" onclick="toggleNewOnlyFilter()">✨ New</button>
       <button id="custFilterBtn" class="filter-btn" onclick="openFilterModal()">Filter</button>
     </div>
@@ -368,14 +381,14 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div id="prodDynamicFilters" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:4px;"></div>
       <label>Model / Item Name</label>
       <input type="text" id="prodName" placeholder="Ex: Goggle Model 101" />
-      <div class="num-grid-3">
+      <div class="num-grid-3 priv-secret">
         <div><label class="compact-lbl">Purchase (₹)</label><input type="number" id="prodBuyRate" placeholder="0" oninput="calcSalePrice()" /></div>
         <div><label class="compact-lbl">Expense (₹)</label><input type="number" id="prodExpense" placeholder="0" oninput="calcSalePrice()" /></div>
         <div><label class="compact-lbl">Landing (₹)</label><input type="number" id="prodLanding" placeholder="Auto" readonly /></div>
       </div>
       <div id="prodSkuPreview" class="sku-preview-pill hidden">SKU: —</div>
       <div class="num-grid-3">
-        <div><label class="compact-lbl">Margin (%)</label><input type="number" id="prodMargin" value="30" placeholder="30" oninput="calcSalePrice()" /></div>
+        <div class="priv-secret"><label class="compact-lbl">Margin (%)</label><input type="number" id="prodMargin" value="30" placeholder="30" oninput="calcSalePrice()" /></div>
         <div><label class="compact-lbl">Sale Rate (₹)*</label><input type="number" id="prodPrice" placeholder="Auto" /></div>
         <div><label class="compact-lbl">MOQ (Set)*</label><input type="number" id="prodMoq" value="6" placeholder="6" /></div>
       </div>
@@ -389,6 +402,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <h3 id="adminProdCountTitle">All Products (0)</h3>
         <div style="display:flex;gap:4px;">
           <button type="button" class="btn-sm" style="background:#0f766e;" onclick="openReorderModal()">📋 Reorder</button>
+          <button type="button" id="adminLowMarginBtn" class="btn-sm priv-secret" style="background:#b45309;" onclick="toggleAdminLowMarginFilter()">⚠️ Low Margin</button>
           <button type="button" id="adminOosFilterBtn" class="btn-sm" style="background:#6b7280;" onclick="toggleAdminOosFilter()">OOS Only</button>
         </div>
       </div>
@@ -396,7 +410,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <select id="adminFilterCat" class="compact-sel" onchange="adminProdPageLimit=50;renderAdminProducts()"></select>
         <select id="adminFilterParty" class="compact-sel" onchange="adminProdPageLimit=50;renderAdminProducts()"></select>
       </div>
-      <input type="text" id="adminSearchProd" placeholder="Search model or item in list..." oninput="adminProdPageLimit=50;renderAdminProducts()" style="margin-bottom:8px;" />
+      <input type="text" id="adminSearchProd" placeholder="Search model, item or SKU..." oninput="adminProdPageLimit=50;renderAdminProducts()" style="margin-bottom:8px;" />
       <div class="bulk-exp-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
           <span style="font-size:12px;font-weight:700;color:#1e3a8a;">⚡ Bulk Expense (<span id="bulkSelCount">0</span> Selected)</span>
@@ -479,7 +493,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div class="dash-card"><div class="dl" id="dashSaleLbl">All Dates Sale</div><div class="dv" id="dashTodaySale">₹0</div></div>
       <div class="dash-card"><div class="dl" id="dashOrdLbl">Orders Count</div><div class="dv" id="dashMonthSale">0</div></div>
       <div class="dash-card"><div class="dl" id="dashBakiLbl">Baki (Unpaid)</div><div class="dv" style="color:var(--d);" id="dashTotalBaki">₹0</div></div>
-      <div class="dash-card"><div class="dl" id="dashProfitLbl">Est. Profit (Private)</div><div class="dv" style="color:var(--s);" id="dashEstProfit">₹0</div></div>
+      <div class="dash-card"><div class="dl" id="dashProfitLbl">All NTP</div><div class="dv" style="color:var(--s);" id="dashEstProfit">0</div><div id="dashNetNtpSub" class="priv-secret" style="font-size:10px;color:#0f766e;font-weight:700;margin-top:2px;"></div></div>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
@@ -536,6 +550,17 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
         <button type="button" class="ord-fpill" data-st="Hold" id="ordHoldPill" onclick="setAdminOrdFilter('Hold')">⏳ Hold (0)</button>
         <button type="button" class="ord-fpill" data-st="Unpaid" onclick="setAdminOrdFilter('Unpaid')">Unpaid / Baki</button>
         <button type="button" class="ord-fpill" data-st="Cancelled" id="ordCancelPill" onclick="setAdminOrdFilter('Cancelled')">❌ Cancelled (0)</button>
+      </div>
+      <div id="adminOrdBulkBar" class="bulk-exp-box" style="padding:7px 9px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
+          <span style="font-size:11px;font-weight:800;color:#1e3a8a;">⚡ Bulk Orders (<span id="ordBulkSelCnt">0</span> Selected)</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" style="background:var(--p);padding:4px 7px;font-size:10px;" onclick="selectAllVisibleOrders()">Select All</button>
+            <button type="button" class="btn-sm" style="background:#d97706;padding:4px 7px;font-size:10px;" onclick="applyBulkOrderStatus('Accepted')">✓ Accept</button>
+            <button type="button" class="btn-sm" style="background:var(--s);padding:4px 7px;font-size:10px;" onclick="applyBulkOrderStatus('Completed')">✅ Complete</button>
+            <button type="button" class="btn-sm" style="background:#6b7280;padding:4px 7px;font-size:10px;" onclick="clearSelectedOrders()">Clear</button>
+          </div>
+        </div>
       </div>
       <div id="adminOrdList"></div>
     </div>
@@ -860,6 +885,8 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <h3 style="margin-bottom:6px;">Data Backup</h3>
       <p style="font-size:11px;color:var(--m);margin-bottom:8px;">Download a full backup file of all products, categories, customers &amp; orders to your phone.</p>
       <button class="btn btn-o" id="backupBtn" onclick="downloadFullBackup()">📥 Download Full Data Backup</button>
+      <input type="file" id="restoreBackupFile" accept=".json" class="hidden" onchange="handleRestoreBackupFile(event)" />
+      <button type="button" class="btn btn-o" id="restoreBackupBtn" style="margin-top:8px;border-color:#0f766e;color:#0f766e;" onclick="document.getElementById('restoreBackupFile').click()">📤 Restore Data from Backup (.json)</button>
     </div>
   </div>
 </div>
@@ -897,6 +924,15 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div id="modalDiscRow" class="hidden" style="color:var(--s);font-weight:600;">Total Discount: -₹<span id="modalDiscAmt">0</span></div>
       <div style="font-weight:700;font-size:16px;margin-top:4px;">Grand Total: ₹<span id="modalTotal">0</span></div>
     </div>
+    <div id="cartPartySearchBox" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:7px;margin-bottom:8px;">
+      <label style="margin-bottom:3px;color:var(--p);">🔍 Search Saved Party / Shop (Naam / Mobile / Area)</label>
+      <input type="text" id="cartPartySearchInp" placeholder="Type 2+ letters or mobile digits..." oninput="renderCartPartySearchList()" onfocus="renderCartPartySearchList()" style="margin:0;padding:6px 8px;font-size:12px;" />
+      <div id="cartPartySearchResults" class="vn-search-list hidden" style="margin:5px 0 0;"></div>
+    </div>
+    <div id="cartRepeatLastBox" class="hidden" style="background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:6px 9px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#1e3a8a;">
+      <span id="cartRepeatLastTxt"></span>
+      <button type="button" class="btn-sm" style="background:var(--s);padding:4px 8px;font-size:11px;white-space:nowrap;" onclick="repeatSelectedCartPartyLastOrder()">🔄 Repeat Items</button>
+    </div>
     <div id="cartBakiAlert" class="baki-alert-box hidden"></div>
     <label id="custMobileOrderLbl">Consignee Mobile Number (10 Digits) *</label>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
@@ -911,6 +947,17 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
     </div>
     <label>Remark / Note (Optional)</label>
     <textarea id="custRemark" placeholder="Ex: Mix colors, transport name, packing note..."></textarea>
+    <div id="cartSpotJamaBox" class="hidden" style="background:#f0fdf4;border:1px dashed #16a34a;border-radius:8px;padding:8px;margin-bottom:10px;">
+      <label style="color:#166534;margin-bottom:4px;">💰 Spot Advance Jama (Optional — Abhi kuch mila?)</label>
+      <div style="display:flex;gap:6px;">
+        <input type="number" id="cartSpotAmt" placeholder="Jama ₹ (0 = Baki)" style="margin:0;flex:1.2;padding:7px;font-size:12px;" />
+        <select id="cartSpotMode" style="margin:0;flex:1;padding:7px;font-size:12px;">
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="Bank">Bank</option>
+        </select>
+      </div>
+    </div>
     <button class="btn btn-s" id="waSendBtn" onclick="sendCustomerOrder()">Place Order &amp; Notify on WhatsApp</button>
     <button class="btn btn-o" style="margin-top:8px;" onclick="closeCartModal()">Close</button>
   </div>
@@ -1046,7 +1093,7 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
       <div id="aoExtraRow" class="hidden" style="color:#b45309;font-weight:600;">Packing / Transport: +₹<span id="aoExtraVal">0</span></div>
       <div id="aoGstSummaryRow" class="hidden" style="color:#065f46;font-weight:600;">Taxable: ₹<span id="aoTaxableVal">0</span> | GST: ₹<span id="aoGstVal">0</span> | Round: <span id="aoRoundVal">0</span></div>
       <div style="font-weight:700;font-size:16px;color:var(--p);">Final Bill: ₹<span id="aoFinal">0</span></div>
-      <div id="aoProfitRow" style="margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;font-weight:700;color:#0f766e;">Est. Profit: ₹<span id="aoProfitVal">0</span> <small style="font-weight:500;color:#64748b;">(Private - Not in Bill)</small></div>
+      <div id="aoProfitRow" class="priv-secret" style="margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;font-weight:700;color:#0f766e;">NTP: <span id="aoProfitVal">0</span></div>
     </div>
     <button class="btn btn-s" onclick="saveAdminOrder(true)">Save &amp; Send Bill Image (WhatsApp)</button>
     <button class="btn" style="margin-top:8px;" onclick="saveAdminOrder(false)">Save &amp; Download Bill Image</button>
@@ -1056,19 +1103,22 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
 
 <!-- COMBINED TOTAL PACKING / PICKING LIST MODAL -->
 <div id="pickingListModal" class="modal-bg hidden" onclick="if(event.target===this)closeActiveModal('pickingListModal')">
-  <div class="modal" style="max-width:480px;">
+  <div class="modal" style="max-width:500px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
       <h3>📦 Total Maal Nikalne ki List</h3>
       <button type="button" class="btn-sm" style="background:var(--d);padding:4px 8px;" onclick="closeActiveModal('pickingListModal')">✕</button>
     </div>
-    <p style="font-size:11px;color:var(--m);margin-bottom:6px;">Combined items from <strong>New &amp; Accepted</strong> orders (Tick karein jo nikal chuka hai):</p>
+    <p style="font-size:11px;color:var(--m);margin-bottom:6px;">Sirf <strong>Accepted</strong> orders ke items (Ek se zyada Market, Category ya Shop select kar sakte hain):</p>
     <div style="display:flex;gap:5px;margin-bottom:6px;">
-      <select id="pickingMarketFilter" onchange="renderPickingListBody()" style="margin:0;flex:1.2;padding:6px;font-size:12px;font-weight:600;"></select>
-      <select id="pickingCatFilter" onchange="renderPickingListBody()" style="margin:0;flex:1;padding:6px;font-size:12px;font-weight:600;"></select>
+      <button type="button" id="pickMsMktBtn" class="pick-ms-btn" onclick="togglePickFilterTray('MKT')">🚚 Markets (All) ▾</button>
+      <button type="button" id="pickMsCatBtn" class="pick-ms-btn" onclick="togglePickFilterTray('CAT')">📁 Categories (All) ▾</button>
+      <button type="button" id="pickMsShopBtn" class="pick-ms-btn" onclick="togglePickFilterTray('SHOP')">🏪 Shops (All) ▾</button>
     </div>
+    <div id="pickFilterTray" class="pick-tray hidden"></div>
     <div style="display:flex;gap:5px;margin-bottom:7px;flex-wrap:wrap;align-items:center;">
       <button type="button" id="pickModeItemBtn" class="ord-fpill active" onclick="setPickingViewMode('ITEM')">📦 Item-wise</button>
       <button type="button" id="pickModeShopBtn" class="ord-fpill" onclick="setPickingViewMode('SHOP')">🏪 Shop-wise</button>
+      <button type="button" id="pickModeRouteBtn" class="ord-fpill" onclick="setPickingViewMode('ROUTE')">🚚 Route Sheet</button>
       <button type="button" id="pickPendingOnlyBtn" class="ord-fpill" onclick="togglePickingPendingOnly()">⏳ Pending Only</button>
       <button type="button" class="btn-sm" style="background:#0f766e;padding:4px 8px;font-size:11px;margin-left:auto;" onclick="sharePickingListWA()">📲 Copy/WA</button>
       <button type="button" class="btn-sm" style="background:#64748b;padding:4px 8px;font-size:11px;" onclick="resetPickingTicks()">↺ Reset</button>
@@ -1109,7 +1159,14 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#3741
   <div class="modal">
     <h3 style="margin-bottom:4px;">📒 Vasooli / Baki List</h3>
     <div id="todayCollBox" style="background:#ecfdf5;border:1px solid #86efac;color:#065f46;padding:7px 9px;border-radius:8px;font-size:12px;font-weight:700;margin-bottom:8px;"></div>
-    <select id="vasooliMarketFilter" onchange="renderVasooliBody()" style="margin-bottom:8px;padding:7px;font-size:12px;font-weight:600;"></select>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <select id="vasooliMarketFilter" onchange="renderVasooliBody()" style="margin:0;flex:1;padding:7px;font-size:12px;font-weight:600;"></select>
+      <select id="vasooliSortSel" onchange="renderVasooliBody()" style="margin:0;flex:1;padding:7px;font-size:12px;font-weight:600;">
+        <option value="DUE">Sort: Due First</option>
+        <option value="OLDEST">⏳ Purana Baki Pehle</option>
+        <option value="HIGHEST">💰 Bada Baki Pehle</option>
+      </select>
+    </div>
     <p id="vasooliSummaryTxt" style="font-size:12px;color:var(--d);font-weight:700;margin-bottom:8px;"></p>
     <div id="vasooliListBody"></div>
     <button class="btn btn-o" style="margin-top:10px;" onclick="closeActiveModal('vasooliModal')">Close</button>
@@ -1915,10 +1972,10 @@ function isInstalledApp() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=13").then(r => { if (r && r.update) r.update(); }).catch(() => {});
+  navigator.serviceWorker.register("sw.js?v=14").then(r => { if (r && r.update) r.update(); }).catch(() => {});
 }
 if ("caches" in window) {
-  caches.keys().then(keys => keys.forEach(k => { if (k !== "raza-traders-v13") caches.delete(k).catch(() => {}); })).catch(() => {});
+  caches.keys().then(keys => keys.forEach(k => { if (k !== "raza-traders-v14") caches.delete(k).catch(() => {}); })).catch(() => {});
 }
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
@@ -2844,6 +2901,7 @@ async function loginCustomerByMobile(mob, enteredPin, isAuto) {
   document.getElementById("appSplash").classList.add("hidden");
   document.getElementById("loginView").classList.add("hidden");
   const fabCust = document.getElementById("fieldActionBar"); if (fabCust) fabCust.classList.add("hidden");
+  const qpbCust = document.getElementById("fieldQuickPartyBox"); if (qpbCust) qpbCust.classList.add("hidden");
   document.getElementById("customerView").classList.remove("hidden");
   document.getElementById("myOrdersBtn").classList.remove("hidden");
   document.getElementById("logoutBtn").classList.remove("hidden");
@@ -3125,6 +3183,7 @@ async function enterAdminPanel(isAuto) {
   document.getElementById("backToAdminBtn").classList.add("hidden");
   document.getElementById("adminView").classList.remove("hidden");
   document.getElementById("marketOrderBtn").classList.remove("hidden");
+  document.getElementById("adminPrivacyBtn").classList.remove("hidden");
   document.getElementById("adminRefreshBtn").classList.remove("hidden");
   document.getElementById("logoutBtn").classList.remove("hidden");
   updateOfflineOrdersBanner();
@@ -3226,6 +3285,7 @@ function exitMarketOrderMode() {
   saveFieldCartDraft();
   isMarketOrderMode = false;
   const fsb = document.getElementById("fieldScoreBar"); if (fsb) fsb.classList.add("hidden");
+  const qpb = document.getElementById("fieldQuickPartyBox"); if (qpb) qpb.classList.add("hidden");
   cart = {}; cartRateOverrides = {}; cartItemRemarks = {}; appliedVouchers = [];
   document.getElementById("customerView").classList.add("hidden");
   document.getElementById("cartBar").classList.add("hidden");
@@ -3234,6 +3294,7 @@ function exitMarketOrderMode() {
   document.getElementById("backToAdminBtn").classList.add("hidden");
   document.getElementById("adminView").classList.remove("hidden");
   document.getElementById("marketOrderBtn").classList.remove("hidden");
+  document.getElementById("adminPrivacyBtn").classList.remove("hidden");
   document.getElementById("adminRefreshBtn").classList.remove("hidden");
   document.getElementById("hdrSub").innerText = "Admin Panel";
   updateOfflineOrdersBanner();
@@ -3256,6 +3317,7 @@ function openFieldCatalogView(subTitle) {
   document.getElementById("myOrdersBtn").classList.add("hidden");
   document.getElementById("noticeBellBtn").classList.add("hidden");
   document.getElementById("marketOrderBtn").classList.add("hidden");
+  document.getElementById("adminPrivacyBtn").classList.add("hidden");
   document.getElementById("adminRefreshBtn").classList.add("hidden");
   document.getElementById("visitNoteBtn").classList.remove("hidden");
   const fabShow = document.getElementById("fieldActionBar"); if (fabShow) fabShow.classList.remove("hidden");
@@ -3266,6 +3328,8 @@ function openFieldCatalogView(subTitle) {
   updateOfflineOrdersBanner();
   loadFieldForceData().then(() => { updateFieldDutyBtnUI(); updateFieldScoreBar(); }).catch(() => {});
   updateFieldScoreBar();
+  const qpb = document.getElementById("fieldQuickPartyBox"); if (qpb) qpb.classList.remove("hidden");
+  updateActiveShopOrderBanner();
   updateFilterBtnUI(); renderInlineAd(); renderCatPills(); renderCustomerProducts(); updateCartBar();
 }
 
@@ -3604,7 +3668,7 @@ function logout() {
   unlockedCatIds = new Set(); activeCategory = null; activeFilters = {}; newOnlyFilter = false;
   activeMobile = ""; cart = {}; appliedVouchers = []; customerPastOrders = null;
   document.getElementById("hdrSub").innerText = "Wholesale Digital Catalog";
-  ["appSplash","customerView","adminView","cartBar","fieldActionBar","marketOrderBtn","visitNoteBtn","backToAdminBtn","adminRefreshBtn","logoutBtn","myOrdersBtn","noticeBellBtn","legacyPinModal"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  ["appSplash","customerView","adminView","cartBar","fieldActionBar","marketOrderBtn","visitNoteBtn","backToAdminBtn","adminPrivacyBtn","adminRefreshBtn","logoutBtn","myOrdersBtn","noticeBellBtn","legacyPinModal"].forEach(id => document.getElementById(id).classList.add("hidden"));
   document.getElementById("loginView").classList.remove("hidden");
 }
 
@@ -3647,7 +3711,8 @@ function renderCustomerProducts() {
     }
     if (q) {
       const fStr = getProductFilterValues(p).join(" ").toLowerCase();
-      if (!(p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q) || fStr.includes(q))) return false;
+      const skuLow = getProductSku(p).toLowerCase();
+      if (!(p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q) || fStr.includes(q) || (skuLow && skuLow.includes(q)))) return false;
     }
     return true;
   });
@@ -3683,7 +3748,7 @@ function renderCustomerProducts() {
       </div></div>`;
     }
     return `<div class="prod-card">${newBadge}<img src="${imgSrc}" class="prod-img" onclick="zoomImage('${imgSrc}')" /><div class="prod-body">
-      <div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}<div class="prod-price">₹${p.price} <span style="font-size:11px;font-weight:400;color:#666;">/ pc</span></div>
+      <div><div class="prod-title">${escHtml(p.name)}</div>${skuHtml}${subTagHtml}${descHtml}${(() => { const pm = (isFieldOrderMode() && pendingShopOrder && pendingShopOrder.mobile) ? pendingShopOrder.mobile : activeMobile; const sp = getPartySpecialRateForProduct(pm, p.id); return sp !== null ? `<div class="prod-price" style="color:#b45309;">⭐ ₹${sp} <span style="font-size:11px;font-weight:400;color:#94a3b8;text-decoration:line-through;">₹${p.price}</span></div>` : `<div class="prod-price">₹${p.price} <span style="font-size:11px;font-weight:400;color:#666;">/ pc</span></div>`; })()}
       <div class="prod-moq">${stepStrict ? '1 Set = ' : 'Min: '}${moq} pcs</div></div>
       ${qty === 0 ? `<button class="add-btn" onclick="stepQty('${p.id}', ${moq}, ${moq})">+ Add (${moq} pcs)</button>`
         : `<div class="qty-row"><button class="qty-btn" onclick="stepQty('${p.id}', ${qty - step}, ${moq})">-</button><input type="number" class="qty-inp" value="${qty}" onchange="manualQty('${p.id}', this.value, ${moq})" /><button class="qty-btn" onclick="stepQty('${p.id}', ${qty + step}, ${moq})">+</button></div>`
@@ -3969,6 +4034,15 @@ function openCartModal() {
   if (cBtn) cBtn.classList.toggle("hidden", !isField);
   const bAlert = document.getElementById("cartBakiAlert");
   if (bAlert) bAlert.classList.add("hidden");
+  const psBox = document.getElementById("cartPartySearchBox");
+  if (psBox) psBox.classList.toggle("hidden", !isField);
+  const psInp = document.getElementById("cartPartySearchInp"); if (psInp) psInp.value = "";
+  const psRes = document.getElementById("cartPartySearchResults"); if (psRes) { psRes.innerHTML = ""; psRes.classList.add("hidden"); }
+  const sjBox = document.getElementById("cartSpotJamaBox");
+  if (sjBox) sjBox.classList.toggle("hidden", !isField);
+  const sjAmt = document.getElementById("cartSpotAmt"); if (sjAmt) sjAmt.value = "";
+  const sjMode = document.getElementById("cartSpotMode"); if (sjMode) sjMode.value = "Cash";
+  const rlBox = document.getElementById("cartRepeatLastBox"); if (rlBox) rlBox.classList.add("hidden");
   if (isField) {
     ordMobInp.readOnly = false;
     if (pendingShopOrder) {
@@ -4037,6 +4111,7 @@ function onCartMobileInput() {
   renderCartModalItems();
   const hasSp = rateCards.some(rc => String(rc.mobile || "").replace(/\D/g, "") === mob && rc.rates && Object.keys(rc.rates).length);
   if (hasSp) showToast("⭐ Party Special Rates Applied!");
+  updateCartRepeatLastOrderBox(mob, (nameEl ? nameEl.value : ""));
   const baki = getPartyTotalBakiByMobile(mob);
   const curTot = getCartTotals().total;
   const lim = prevCust ? (Number(prevCust.creditLimit) || 0) : 0;
@@ -4303,10 +4378,14 @@ async function sendCustomerOrder() {
     }
   }
 
+  const spotAmt = isField ? Math.max(0, Math.min(total, Number((document.getElementById("cartSpotAmt") || {}).value) || 0)) : 0;
+  const spotMode = isField ? ((document.getElementById("cartSpotMode") || {}).value || "Cash") : "Cash";
+  const todayIsoSpot = new Date().toISOString().slice(0, 10);
+  const spotPayments = spotAmt > 0 ? [{ amt: spotAmt, mode: spotMode, date: todayIsoSpot, note: `Spot Advance (${activeSalesmanName || 'Owner'})` }] : [];
   const vCodes = appliedVouchers.map(v => v.code);
   const newOrdData = {
     customerName: cName, mobile: mob, market, remark, status: "New", items: itemsArr, totalPcs: pcs,
-    subtotal: sub, discountAmt: disc, extraCharge: 0, paidAmt: 0, cartons: "", transportName: "",
+    subtotal: sub, discountAmt: disc, extraCharge: 0, paidAmt: spotAmt, payments: spotPayments, cartons: "", transportName: "",
     orderBy: isField ? activeSalesmanName : "",
     discountPct: appliedVouchers.length === 1 && appliedVouchers[0].discType === "pct" ? Number(appliedVouchers[0].discount) : 0,
     voucherCodes: vCodes, voucherCode: vCodes.join(", "), totalAmt: total, updatedAtMs: Date.now(),
@@ -4327,7 +4406,25 @@ async function sendCustomerOrder() {
       if (mob && mob.length === 10) {
         writes.push(db.collection("customers").doc(mob).set({ mobile: mob, name: cName, lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }));
       }
-      const [oRef] = await Promise.all(writes);
+      let spotColRec = null;
+      if (isField && spotAmt > 0) {
+        const nowMsSpot = Date.now();
+        spotColRec = {
+          staffName: activeSalesmanName || "Owner",
+          date: todayIsoSpot,
+          time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+          shopName: cName, mobile: mob, amt: spotAmt, mode: spotMode, note: "Spot Advance with Order",
+          lat: 0, lng: 0, photo: "", handedOver: !isSalesmanMode, handedOverAt: !isSalesmanMode ? nowMsSpot : 0,
+          updatedAtMs: nowMsSpot, deleted: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        writes.push(db.collection("collections").add(spotColRec));
+      }
+      const resArr = await Promise.all(writes);
+      const oRef = resArr[0];
+      if (spotColRec) {
+        const colRef = resArr[resArr.length - 1];
+        collections.unshift({ id: colRef.id, ...spotColRec, _createdMs: spotColRec.updatedAtMs });
+      }
     bumpFieldMeta();
       if (customerPastOrders !== null) {
         customerPastOrders.unshift({ id: oRef.id, ...newOrdData, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } });
@@ -4376,7 +4473,7 @@ function getItemImg(it) {
 async function changeOrderStatus(idx, newStatus) {
   const o = orders[idx];
   if (!o) return;
-  if (newStatus === "Cancelled" && !confirm("Mark this order as Cancelled? (It will be excluded from Sale & Profit)")) return;
+  if (newStatus === "Cancelled" && !confirm("Mark this order as Cancelled? (It will be excluded from Sale & NTP)")) return;
   const nowMs = Date.now();
   await db.collection("orders").doc(o.id).update({ status: newStatus, updatedAtMs: nowMs });
   orders[idx].status = newStatus;
@@ -5066,7 +5163,7 @@ function renderAdminOrderEditRows() {
         <div style="flex:1;min-width:0;">
           <div style="font-weight:600;word-break:break-word;">${escHtml(it.name)}</div>
           <div style="font-size:10px;color:#666;">${escHtml(it.category || '')}${getItemSku(it) ? ` • <strong>SKU: ${escHtml(getItemSku(it))}</strong>` : ''}</div>
-          ${lastR !== null ? `<div style="font-size:10px;color:#0f766e;font-weight:700;">Last: ₹${lastR}</div>` : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${lastR !== null ? `<span style="font-size:10px;color:#0f766e;font-weight:700;">Last: ₹${lastR}</span>` : ''}<span id="aoItemNtp_${i}" class="priv-secret" style="font-size:10px;color:#0369a1;font-weight:700;"></span></div>
           <div id="aoLoss_${i}" class="loss-alert hidden">⚠️ Below Cost!</div>
         </div>
         <div style="width:52px;">
@@ -5180,6 +5277,16 @@ function recalcAdminOrder() {
       if (buy > 0 && r < buy) { lossEl.innerText = `⚠️ Loss! (Cost: ₹${buy})`; lossEl.classList.remove("hidden"); }
       else lossEl.classList.add("hidden");
     }
+    const iNtpEl = document.getElementById("aoItemNtp_" + i);
+    if (iNtpEl) {
+      if (buy > 0 && q > 0) {
+        const iNtp = Math.round((r - buy) * q);
+        iNtpEl.innerText = `NTP: ${formatNtp(iNtp)}`;
+        iNtpEl.style.color = iNtp < 0 ? "#dc2626" : "#0369a1";
+      } else {
+        iNtpEl.innerText = "";
+      }
+    }
     return { ...it, qty: q, price: r, gstPct: gPct };
   });
 
@@ -5205,7 +5312,7 @@ function recalcAdminOrder() {
   document.getElementById("aoGstVal").innerText = g.gstAmt;
   document.getElementById("aoRoundVal").innerText = (g.roundOff >= 0 ? "+" : "") + g.roundOff;
   document.getElementById("aoFinal").innerText = g.finalAmt;
-  document.getElementById("aoProfitVal").innerText = estProfit;
+  document.getElementById("aoProfitVal").innerText = formatNtp(estProfit);
 
   // E-Way Bill >= 50,000 reminder
   const ewWarn = document.getElementById("aoEwayWarn");
@@ -6249,10 +6356,20 @@ function getFilteredAdminProducts() {
   if (pf === "NONE") list = list.filter(p => !p.partyCode);
   else if (pf !== "ALL") list = list.filter(p => String(p.partyCode || "").toUpperCase() === pf.toUpperCase());
   if (adminOosOnly) list = list.filter(p => !!p.outOfStock);
+  if (adminLowMarginOnly) {
+    list = list.filter(p => {
+      const lc = getProductLandingCost(p);
+      if (lc <= 0) return false;
+      const pr = Number(p.price) || 0;
+      const actPct = ((pr - lc) / lc) * 100;
+      return pr <= lc || actPct < 15;
+    });
+  }
   if (q) {
     list = list.filter(p => {
       const fStr = getProductFilterValues(p).join(" ").toLowerCase();
-      return p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q) || fStr.includes(q);
+      const skuLow = getProductSku(p).toLowerCase();
+      return p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q) || fStr.includes(q) || (skuLow && skuLow.includes(q));
     });
   }
   return list;
@@ -6349,7 +6466,9 @@ function renderAdminProducts() {
     const isSel = selectedProdIds.has(p.id);
     const lc = getProductLandingCost(p);
     const skuVal = getProductSku(p);
-    const costInfo = lc > 0 ? `(Land: ₹${lc}${Number(p.expense) > 0 ? ' [Buy ₹' + (Number(p.buyRate)||0) + '+Exp ₹' + p.expense + ']' : ''} +${p.marginPct || 0}%)` : '';
+    const actMarginPct = lc > 0 ? Math.round(((Number(p.price) - lc) / lc) * 100) : null;
+    const lowMBadge = (lc > 0 && Number(p.price) <= lc) ? `<span class="badge badge-red priv-secret">⚠️ LOSS</span>` : ((actMarginPct !== null && actMarginPct < 15) ? `<span class="badge badge-org priv-secret">⚠️ Low ${actMarginPct}%</span>` : "");
+    const costInfo = lc > 0 ? `<span class="priv-secret">(Land: ₹${lc}${Number(p.expense) > 0 ? ' [Buy ₹' + (Number(p.buyRate)||0) + '+Exp ₹' + p.expense + ']' : ''} +${actMarginPct}%)</span>` : '';
     return `
     <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -6357,7 +6476,7 @@ function renderAdminProducts() {
           <input type="checkbox" class="prod-sel-chk" ${isSel ? 'checked' : ''} onchange="toggleSelectProduct('${p.id}')" />
           <img src="${p.image || 'https://via.placeholder.com/60'}" />
           <div style="min-width:0;">
-            <div style="font-weight:600;font-size:13px;">${escHtml(p.name)} ${skuVal ? `<span class="badge" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;">SKU: ${escHtml(skuVal)}</span>` : ''} ${p.outOfStock ? '<span class="badge badge-red">OOS</span>' : ''} ${fBadges}</div>
+            <div style="font-weight:600;font-size:13px;">${escHtml(p.name)} ${skuVal ? `<span class="badge" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;">SKU: ${escHtml(skuVal)}</span>` : ''} ${p.outOfStock ? '<span class="badge badge-red">OOS</span>' : ''} ${lowMBadge} ${fBadges}</div>
             <div style="font-size:11px;color:#555;">Sale: ₹${p.price} ${costInfo} | Set: ${p.moq} | <span class="badge">${escHtml(p.categoryName)}</span></div>
           </div>
         </div>
@@ -7086,6 +7205,10 @@ function sendDispatchMsgWA(ordIdx) {
 
 let pickingViewMode = "ITEM";
 let pickingPendingOnly = false;
+let pickSelectedMarkets = new Set();
+let pickSelectedCats = new Set();
+let pickSelectedOrderIds = new Set();
+let pickOpenTray = "";
 
 function getPickingTicksMap() {
   try { return JSON.parse(localStorage.getItem("rt_picking_ticks_v1") || "{}"); } catch (e) { return {}; }
@@ -7097,8 +7220,10 @@ function setPickingViewMode(mode) {
   pickingViewMode = mode;
   const ib = document.getElementById("pickModeItemBtn");
   const sb = document.getElementById("pickModeShopBtn");
+  const rb = document.getElementById("pickModeRouteBtn");
   if (ib) ib.classList.toggle("active", mode === "ITEM");
   if (sb) sb.classList.toggle("active", mode === "SHOP");
+  if (rb) rb.classList.toggle("active", mode === "ROUTE");
   renderPickingListBody();
 }
 function togglePickingPendingOnly() {
@@ -7120,36 +7245,282 @@ function resetPickingTicks() {
   showToast("✓ Picking ticks reset");
 }
 
+function getAcceptedOrderPairsForPicking(applyShopFilter) {
+  let pairs = orders.map((o, ordIdx) => ({ o, ordIdx })).filter(({ o }) => (o.status || "New") === "Accepted");
+  if (pickSelectedMarkets.size > 0) {
+    pairs = pairs.filter(({ o }) => pickSelectedMarkets.has((o.market || "").trim() || "(No Market)"));
+  }
+  if (applyShopFilter && pickSelectedOrderIds.size > 0) {
+    pairs = pairs.filter(({ o }) => pickSelectedOrderIds.has(o.id));
+  }
+  return pairs;
+}
+
+function updatePickFilterBtnLabels() {
+  const mBtn = document.getElementById("pickMsMktBtn");
+  const cBtn = document.getElementById("pickMsCatBtn");
+  const sBtn = document.getElementById("pickMsShopBtn");
+  if (mBtn) {
+    mBtn.innerText = pickSelectedMarkets.size ? `🚚 ${pickSelectedMarkets.size} Market${pickSelectedMarkets.size > 1 ? 's' : ''} ▾` : "🚚 Markets (All) ▾";
+    mBtn.classList.toggle("has-sel", pickSelectedMarkets.size > 0);
+  }
+  if (cBtn) {
+    cBtn.innerText = pickSelectedCats.size ? `📁 ${pickSelectedCats.size} Cat${pickSelectedCats.size > 1 ? 's' : ''} ▾` : "📁 Categories (All) ▾";
+    cBtn.classList.toggle("has-sel", pickSelectedCats.size > 0);
+  }
+  if (sBtn) {
+    sBtn.innerText = pickSelectedOrderIds.size ? `🏪 ${pickSelectedOrderIds.size} Shop${pickSelectedOrderIds.size > 1 ? 's' : ''} ▾` : "🏪 Shops (All) ▾";
+    sBtn.classList.toggle("has-sel", pickSelectedOrderIds.size > 0);
+  }
+}
+
+function togglePickFilterTray(kind) {
+  const tray = document.getElementById("pickFilterTray");
+  if (!tray) return;
+  if (pickOpenTray === kind) {
+    pickOpenTray = "";
+    tray.classList.add("hidden");
+    return;
+  }
+  pickOpenTray = kind;
+  renderPickFilterTray();
+  tray.classList.remove("hidden");
+}
+
+function renderPickFilterTray() {
+  const tray = document.getElementById("pickFilterTray");
+  if (!tray || !pickOpenTray) return;
+  const acceptedAll = orders.filter(o => (o.status || "New") === "Accepted");
+  if (pickOpenTray === "MKT") {
+    const mktCounts = {};
+    acceptedAll.forEach(o => {
+      const m = (o.market || "").trim() || "(No Market)";
+      mktCounts[m] = (mktCounts[m] || 0) + 1;
+    });
+    const mkts = Object.keys(mktCounts).sort((a, b) => a.localeCompare(b));
+    tray.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong style="font-size:11px;color:var(--p);">🚚 Select 1 or More Markets (${mkts.length})</strong>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn-sm" style="background:#64748b;padding:2px 7px;font-size:10px;" onclick="pickSelectedMarkets.clear();pickSelectedOrderIds.clear();updatePickFilterBtnLabels();renderPickFilterTray();renderPickingListBody();">All Markets</button>
+        <button type="button" class="btn-sm" style="background:var(--p);padding:2px 7px;font-size:10px;" onclick="togglePickFilterTray('MKT')">Done</button>
+      </div>
+    </div>
+    <div class="chk-pill-wrap" style="margin:0;">${mkts.length ? mkts.map(m => {
+      const chk = pickSelectedMarkets.has(m);
+      return `<label class="chk-pill ${chk ? 'checked' : ''}"><input type="checkbox" ${chk ? 'checked' : ''} onchange="togglePickMarketVal('${escJsAttr(m)}')" />${escHtml(m)} (${mktCounts[m]})</label>`;
+    }).join("") : '<span style="font-size:11px;color:var(--m);">No Accepted orders</span>'}</div>`;
+  } else if (pickOpenTray === "CAT") {
+    const mktPairs = getAcceptedOrderPairsForPicking(false);
+    const cats = new Set();
+    mktPairs.forEach(({ o }) => (o.items || []).forEach(it => { if (it.category) cats.add(String(it.category).trim()); }));
+    const catList = Array.from(cats).sort((a, b) => a.localeCompare(b));
+    tray.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong style="font-size:11px;color:var(--p);">📁 Select 1 or More Categories (${catList.length})</strong>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn-sm" style="background:#64748b;padding:2px 7px;font-size:10px;" onclick="pickSelectedCats.clear();updatePickFilterBtnLabels();renderPickFilterTray();renderPickingListBody();">All Cats</button>
+        <button type="button" class="btn-sm" style="background:var(--p);padding:2px 7px;font-size:10px;" onclick="togglePickFilterTray('CAT')">Done</button>
+      </div>
+    </div>
+    <div class="chk-pill-wrap" style="margin:0;">${catList.length ? catList.map(c => {
+      const chk = pickSelectedCats.has(c);
+      return `<label class="chk-pill ${chk ? 'checked' : ''}"><input type="checkbox" ${chk ? 'checked' : ''} onchange="togglePickCatVal('${escJsAttr(c)}')" />${escHtml(c)}</label>`;
+    }).join("") : '<span style="font-size:11px;color:var(--m);">No categories</span>'}</div>`;
+  } else if (pickOpenTray === "SHOP") {
+    const mktPairs = getAcceptedOrderPairsForPicking(false);
+    tray.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <strong style="font-size:11px;color:var(--p);">🏪 Select Specific Shops / Orders (${mktPairs.length})</strong>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn-sm" style="background:#64748b;padding:2px 7px;font-size:10px;" onclick="pickSelectedOrderIds.clear();updatePickFilterBtnLabels();renderPickFilterTray();renderPickingListBody();">All Shops</button>
+        <button type="button" class="btn-sm" style="background:var(--p);padding:2px 7px;font-size:10px;" onclick="togglePickFilterTray('SHOP')">Done</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">${mktPairs.length ? mktPairs.map(({ o }) => {
+      const chk = pickSelectedOrderIds.has(o.id);
+      return `<label class="prod-tick-row" style="padding:4px 6px;background:${chk ? '#eff6ff' : '#fff'};border-radius:6px;">
+        <input type="checkbox" ${chk ? 'checked' : ''} onchange="togglePickOrderIdVal('${escJsAttr(o.id)}')" />
+        <span style="flex:1;"><strong>${escHtml(o.customerName || o.mobile)}</strong> ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''} <small style="color:#475569;">(${o.totalPcs || 0} pcs • ₹${o.totalAmt || 0})</small></span>
+      </label>`;
+    }).join("") : '<span style="font-size:11px;color:var(--m);">No Accepted orders in selected market</span>'}</div>`;
+  }
+}
+
+function togglePickMarketVal(m) {
+  if (pickSelectedMarkets.has(m)) pickSelectedMarkets.delete(m); else pickSelectedMarkets.add(m);
+  pickSelectedOrderIds.clear();
+  updatePickFilterBtnLabels();
+  renderPickFilterTray();
+  renderPickingListBody();
+}
+function togglePickCatVal(c) {
+  if (pickSelectedCats.has(c)) pickSelectedCats.delete(c); else pickSelectedCats.add(c);
+  updatePickFilterBtnLabels();
+  renderPickFilterTray();
+  renderPickingListBody();
+}
+function togglePickOrderIdVal(oid) {
+  if (pickSelectedOrderIds.has(oid)) pickSelectedOrderIds.delete(oid); else pickSelectedOrderIds.add(oid);
+  updatePickFilterBtnLabels();
+  renderPickFilterTray();
+  renderPickingListBody();
+}
+
 function openPickingListModal() {
-  const activeOrds = orders.filter(o => (o.status || "New") === "New" || o.status === "Accepted");
-  const mkts = Array.from(new Set(activeOrds.map(o => (o.market || "").trim()).filter(Boolean))).sort();
-  const sel = document.getElementById("pickingMarketFilter");
-  sel.innerHTML = `<option value="ALL">🚚 All Markets (${activeOrds.length} Orders)</option>` + mkts.map(m => `<option value="${escHtml(m)}">🚚 ${escHtml(m)}</option>`).join("");
-  const cats = new Set();
-  activeOrds.forEach(o => (o.items || []).forEach(it => { if (it.category) cats.add(String(it.category).trim()); }));
-  const cSel = document.getElementById("pickingCatFilter");
-  if (cSel) cSel.innerHTML = `<option value="ALL">📁 All Categories</option>` + Array.from(cats).sort().map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("");
+  pickOpenTray = "";
+  const tray = document.getElementById("pickFilterTray");
+  if (tray) tray.classList.add("hidden");
+  // Prune stale selections
+  const acceptedAll = orders.filter(o => (o.status || "New") === "Accepted");
+  const validMkts = new Set(acceptedAll.map(o => (o.market || "").trim() || "(No Market)"));
+  const validIds = new Set(acceptedAll.map(o => o.id));
+  Array.from(pickSelectedMarkets).forEach(m => { if (!validMkts.has(m)) pickSelectedMarkets.delete(m); });
+  Array.from(pickSelectedOrderIds).forEach(id => { if (!validIds.has(id)) pickSelectedOrderIds.delete(id); });
+  updatePickFilterBtnLabels();
   renderPickingListBody();
   openTrackedModal("pickingListModal");
 }
 
+async function completeOrderFromPacking(ordIdx) {
+  const o = orders[ordIdx];
+  if (!o) return;
+  if (!confirm(`"${o.customerName || 'Party'}" ka order Completed mark karein?`)) return;
+  const nowMs = Date.now();
+  await db.collection("orders").doc(o.id).update({ status: "Completed", updatedAtMs: nowMs });
+  o.status = "Completed";
+  o.updatedAtMs = nowMs;
+  pickSelectedOrderIds.delete(o.id);
+  saveAdminSnapshotToCache();
+  renderAdminOrders();
+  updatePickFilterBtnLabels();
+  renderPickingListBody();
+  showToast(`✓ ${o.customerName} marked Completed!`);
+}
+
+async function generatePackingSlipImage(ordIdx) {
+  try {
+    const o = orders[ordIdx];
+    if (!o) return;
+    showToast("⏳ Preparing Packing Slip (No Rate)...");
+    const items = o.items || [];
+    const W = 820, rowH = 44;
+    const H = 250 + items.length * rowH + 96;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, W, 92);
+    ctx.fillStyle = "#f59e0b"; ctx.fillRect(0, 86, W, 6);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px sans-serif";
+    ctx.fillText((appSettings.shopName || "RAZA TRADERS").toUpperCase(), 28, 44);
+    ctx.fillStyle = "#fde047"; ctx.font = "bold 16px sans-serif";
+    ctx.fillText("PACKING SLIP / CARTON PARCHI (NO RATE)", 28, 72);
+    const dt = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleDateString("en-IN") : new Date().toLocaleDateString("en-IN");
+    ctx.textAlign = "right"; ctx.fillStyle = "#cbd5e1"; ctx.font = "600 15px sans-serif";
+    ctx.fillText("Date: " + dt, W - 28, 44);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#f8fafc"; ctx.fillRect(28, 108, W - 56, 74);
+    ctx.strokeStyle = "#cbd5e1"; ctx.strokeRect(28, 108, W - 56, 74);
+    ctx.fillStyle = "#0f172a"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`Party: ${o.customerName || 'Customer'}${o.market ? ' • ' + o.market : ''}`.slice(0, 52), 42, 138);
+    ctx.fillStyle = "#334155"; ctx.font = "600 15px sans-serif";
+    ctx.fillText(`Mo: ${o.mobile || '-'}${o.cartons ? '  |  Nag: ' + o.cartons : ''}${o.transportName ? '  |  Transport: ' + o.transportName : ''}`.slice(0, 68), 42, 166);
+
+    let y = 198;
+    ctx.fillStyle = "#e2e8f0"; ctx.fillRect(28, y, W - 56, 38);
+    ctx.fillStyle = "#0f172a"; ctx.font = "bold 16px sans-serif";
+    ctx.fillText("#", 42, y + 25);
+    ctx.fillText("Item Name & Category", 90, y + 25);
+    ctx.textAlign = "right";
+    ctx.fillText("SKU", 640, y + 25);
+    ctx.fillText("Qty (Pcs)", W - 42, y + 25);
+    ctx.textAlign = "left";
+    y += 38;
+
+    let totPcs = 0;
+    items.forEach((it, idx) => {
+      if (idx % 2 === 1) { ctx.fillStyle = "#f8fafc"; ctx.fillRect(28, y, W - 56, rowH); }
+      const q = Number(it.qty) || 0;
+      totPcs += q;
+      const sku = getItemSku(it) || "-";
+      ctx.fillStyle = "#0f172a"; ctx.font = "600 16px sans-serif";
+      ctx.fillText(String(idx + 1), 42, y + 28);
+      ctx.fillText(`${it.name || ''}${it.category ? ' (' + it.category + ')' : ''}`.slice(0, 42), 90, y + 28);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#475569"; ctx.font = "600 14px sans-serif";
+      ctx.fillText(sku, 640, y + 28);
+      ctx.fillStyle = "#1a56db"; ctx.font = "bold 18px sans-serif";
+      ctx.fillText(`${q} pcs`, W - 42, y + 28);
+      ctx.textAlign = "left";
+      ctx.strokeStyle = "#e2e8f0"; ctx.beginPath(); ctx.moveTo(28, y + rowH); ctx.lineTo(W - 28, y + rowH); ctx.stroke();
+      y += rowH;
+    });
+
+    ctx.fillStyle = "#ecfdf5"; ctx.fillRect(28, y + 14, W - 56, 46);
+    ctx.strokeStyle = "#10b981"; ctx.strokeRect(28, y + 14, W - 56, 46);
+    ctx.fillStyle = "#065f46"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`Total Items: ${items.length}`, 44, y + 44);
+    ctx.textAlign = "right";
+    ctx.fillText(`Total Pieces: ${totPcs} pcs`, W - 44, y + 44);
+    ctx.textAlign = "left";
+
+    const blob = await canvasToJpegBlob(c);
+    if (!blob) { alert("Packing Slip image failed."); return; }
+    const file = new File([blob], `PackingSlip_${(o.customerName || 'Party').replace(/[^a-zA-Z0-9]/g, '').slice(0, 14)}.jpg`, { type: "image/jpeg" });
+    openImagePreviewModal([file], { title: `📋 Packing Slip (${o.customerName || 'Party'})`, text: `Packing Slip (No Rate) for ${o.customerName || 'Party'} — ${totPcs} pcs.`, mobile: o.mobile || "" });
+  } catch (err) {
+    alert("Packing Slip Error: " + (err && err.message ? err.message : err));
+  }
+}
+
 function renderPickingListBody() {
-  const mkt = (document.getElementById("pickingMarketFilter") || {}).value || "ALL";
-  const catF = (document.getElementById("pickingCatFilter") || {}).value || "ALL";
-  const activeOrdPairs = orders.map((o, ordIdx) => ({ o, ordIdx }))
-    .filter(({ o }) => ((o.status || "New") === "New" || o.status === "Accepted") && (mkt === "ALL" || (o.market || "").trim() === mkt));
+  const activeOrdPairs = getAcceptedOrderPairsForPicking(true);
   const body = document.getElementById("pickingListBody");
   const prog = document.getElementById("pickingProgressBox");
   if (!activeOrdPairs.length) {
-    if (prog) prog.innerText = "0 Orders pending to pack";
-    body.innerHTML = `<p style="color:var(--m);font-size:13px;text-align:center;padding:16px 0;">No New or Accepted orders to pack right now.</p>`;
+    if (prog) prog.innerText = "0 Accepted Orders in this filter";
+    body.innerHTML = `<p style="color:var(--m);font-size:13px;text-align:center;padding:16px 0;">Abhi koi <strong>Accepted</strong> order pending nahi hai. (Sirf Accepted orders yahan dikhte hain.)</p>`;
+    return;
+  }
+
+  const catMatches = it => pickSelectedCats.size === 0 || pickSelectedCats.has(String(it.category || "").trim());
+
+  if (pickingViewMode === "ROUTE") {
+    const sortedPairs = [...activeOrdPairs].sort((a, b) => String(a.o.market || "").localeCompare(String(b.o.market || "")) || String(a.o.customerName || "").localeCompare(String(b.o.customerName || "")));
+    let totPcs = 0, totTodayBill = 0, totOldBaki = 0;
+    const rowsHtml = sortedPairs.map(({ o, ordIdx }) => {
+      const n = String(o.mobile || "").replace(/\D/g, "");
+      const oldBaki = n.length === 10 ? getPartyTotalBakiByMobile(n, o.id) : 0;
+      const curBill = Number(o.totalAmt) || 0;
+      const pcs = Number(o.totalPcs) || 0;
+      totPcs += pcs; totTodayBill += curBill; totOldBaki += oldBaki;
+      const sh = shops.find(s => (n.length === 10 && String(s.mobile || "").replace(/\D/g, "") === n) || (s.shopName && o.customerName && s.shopName.trim().toLowerCase() === o.customerName.trim().toLowerCase()));
+      return `<div class="ord-card" style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+          <div style="min-width:0;">
+            <div style="font-weight:800;font-size:13px;color:var(--p);">🏪 ${escHtml(o.customerName || o.mobile)} ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''}</div>
+            <div style="font-size:11px;color:#334155;margin-top:2px;">📦 <strong>${pcs} pcs</strong> • Bill: <strong>₹${curBill}</strong>${oldBaki > 0 ? ` • <span style="color:var(--d);font-weight:800;">Purana Baki: ₹${oldBaki}</span>` : ''}</div>
+            ${(o.cartons || o.transportName) ? `<div style="font-size:10px;color:#0f766e;font-weight:700;margin-top:2px;">🚚 ${escHtml(o.cartons || '')} ${escHtml(o.transportName || '')}</div>` : ''}
+          </div>
+          <span class="badge badge-grn">₹${curBill + oldBaki}</span>
+        </div>
+        <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
+          ${n.length >= 10 ? `<a href="tel:${n}" class="btn-sm" style="background:#0284c7;text-decoration:none;padding:4px 8px;">📞 Call</a><button type="button" class="btn-sm" style="background:var(--s);padding:4px 8px;" onclick="openWhatsAppChooser('${escJsAttr(n)}','','${escJsAttr(o.customerName)}')">💬 WA</button>` : ''}
+          ${sh && sh.lat && sh.lng ? `<a href="${makeGoogleMapsUrl(sh.lat, sh.lng)}" target="_blank" class="btn-sm" style="background:#0f766e;text-decoration:none;padding:4px 8px;">🗺️ Map</a>` : ''}
+          <button type="button" class="btn-sm" style="background:#4f46e5;padding:4px 8px;" onclick="generatePackingSlipImage(${ordIdx})">📋 Slip</button>
+          <button type="button" class="btn-sm" style="background:var(--p);padding:4px 8px;" onclick="closeActiveModal('pickingListModal');openAdminOrderEdit(${ordIdx});">🧾 Bill</button>
+          <button type="button" class="btn-sm" style="background:#15803d;padding:4px 8px;" onclick="completeOrderFromPacking(${ordIdx})">✓ Complete</button>
+        </div>
+      </div>`;
+    }).join("");
+    if (prog) prog.innerHTML = `🚚 Route Sheet: <strong>${sortedPairs.length} Shops</strong> • <strong>${totPcs} pcs</strong> • Bill: <strong>₹${totTodayBill}</strong>${totOldBaki > 0 ? ` • Purana Baki: <strong style="color:var(--d);">₹${totOldBaki}</strong>` : ''}`;
+    body.innerHTML = rowsHtml;
     return;
   }
 
   if (pickingViewMode === "SHOP") {
     let totItems = 0, doneItems = 0, totPcs = 0, donePcs = 0;
     const cardsHtml = activeOrdPairs.map(({ o, ordIdx }) => {
-      const items = (o.items || []).map((it, k) => ({ it, k })).filter(({ it }) => catF === "ALL" || String(it.category || "").trim() === catF);
+      const items = (o.items || []).map((it, k) => ({ it, k })).filter(({ it }) => catMatches(it));
       if (!items.length) return "";
       items.forEach(({ it }) => {
         const q = Number(it.qty) || 0;
@@ -7160,7 +7531,14 @@ function renderPickingListBody() {
       if (!shown.length) return "";
       const shopPcs = shown.reduce((s, x) => s + (Number(x.it.qty) || 0), 0);
       return `<div class="ord-card" style="margin-bottom:8px;">
-        <div style="font-weight:800;font-size:13px;color:var(--p);margin-bottom:5px;">🏪 ${escHtml(o.customerName || o.mobile)} ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''} <span class="badge badge-grn">${shopPcs} pcs</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:5px;flex-wrap:wrap;">
+          <div style="font-weight:800;font-size:13px;color:var(--p);">🏪 ${escHtml(o.customerName || o.mobile)} ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''} <span class="badge badge-grn">${shopPcs} pcs</span></div>
+          <div style="display:flex;gap:3px;">
+            <button type="button" class="btn-sm" style="background:#4f46e5;padding:3px 6px;font-size:10px;" onclick="generatePackingSlipImage(${ordIdx})">📋 Slip</button>
+            <button type="button" class="btn-sm" style="background:var(--p);padding:3px 6px;font-size:10px;" onclick="closeActiveModal('pickingListModal');openAdminOrderEdit(${ordIdx});">🧾 Bill</button>
+            <button type="button" class="btn-sm" style="background:var(--s);padding:3px 6px;font-size:10px;" onclick="completeOrderFromPacking(${ordIdx})">✓ Done</button>
+          </div>
+        </div>
         ${shown.map(({ it, k }) => {
           const imgSrc = getItemImg(it);
           const sku = getItemSku(it);
@@ -7176,7 +7554,7 @@ function renderPickingListBody() {
         }).join("")}
       </div>`;
     }).filter(Boolean).join("");
-    if (prog) prog.innerHTML = `🏪 Shop-wise Packing: <strong>${doneItems} / ${totItems} items</strong> packed • <strong>${donePcs} / ${totPcs} pcs</strong>`;
+    if (prog) prog.innerHTML = `🏪 Shop-wise (Accepted): <strong>${doneItems} / ${totItems} items</strong> packed • <strong>${donePcs} / ${totPcs} pcs</strong>`;
     body.innerHTML = cardsHtml || `<p style="color:var(--s);font-size:13px;text-align:center;padding:14px 0;">Sabhi items pack ho chuke hain! 🎉</p>`;
     return;
   }
@@ -7185,8 +7563,8 @@ function renderPickingListBody() {
   const agg = {};
   activeOrdPairs.forEach(({ o }) => {
     (o.items || []).forEach(it => {
-      if (catF !== "ALL" && String(it.category || "").trim() !== catF) return;
-      const key = `${mkt}__${(it.prodId || it.name || "").toLowerCase()}`;
+      if (!catMatches(it)) return;
+      const key = `acc__${(it.prodId || it.name || "").toLowerCase()}`;
       if (!agg[key]) agg[key] = { key, name: it.name, prodId: it.prodId, category: it.category || "", totalQty: 0, shops: [] };
       agg[key].totalQty += Number(it.qty) || 0;
       agg[key].shops.push(`${o.customerName || o.mobile}: ${it.qty}`);
@@ -7198,7 +7576,7 @@ function renderPickingListBody() {
     totPcs += item.totalQty;
     if (ticks[item.key]) { doneCnt++; donePcs += item.totalQty; }
   });
-  if (prog) prog.innerHTML = `📦 Picked: <strong>${doneCnt} / ${allList.length} items</strong> • <strong>${donePcs} / ${totPcs} pcs</strong>`;
+  if (prog) prog.innerHTML = `📦 Picked (Accepted): <strong>${doneCnt} / ${allList.length} items</strong> • <strong>${donePcs} / ${totPcs} pcs</strong>`;
 
   const viewList = pickingPendingOnly ? allList.filter(x => !ticks[x.key]) : allList;
   body.innerHTML = viewList.length ? viewList.map(item => {
@@ -7218,22 +7596,37 @@ function renderPickingListBody() {
 }
 
 function sharePickingListWA() {
-  const mkt = (document.getElementById("pickingMarketFilter") || {}).value || "ALL";
-  const catF = (document.getElementById("pickingCatFilter") || {}).value || "ALL";
-  const activeOrds = orders.filter(o => ((o.status || "New") === "New" || o.status === "Accepted") && (mkt === "ALL" || (o.market || "").trim() === mkt));
-  if (!activeOrds.length) return;
+  const activeOrdPairs = getAcceptedOrderPairsForPicking(true);
+  if (!activeOrdPairs.length) return;
+  const mktLbl = pickSelectedMarkets.size ? Array.from(pickSelectedMarkets).join(", ") : "All Markets";
+  const catLbl = pickSelectedCats.size ? Array.from(pickSelectedCats).join(", ") : "";
+
+  if (pickingViewMode === "ROUTE") {
+    const linesTxt = [`*🚚 Tour Delivery / Route Sheet (${mktLbl})*`];
+    activeOrdPairs.forEach(({ o }, idx) => {
+      const n = String(o.mobile || "").replace(/\D/g, "");
+      const oldBk = n.length === 10 ? getPartyTotalBakiByMobile(n, o.id) : 0;
+      linesTxt.push(`${idx + 1}. *${o.customerName || o.mobile}* (${o.market || '-'}) — ${o.totalPcs || 0} pcs | Bill ₹${o.totalAmt || 0}${oldBk > 0 ? ' | Purana Baki ₹' + oldBk : ''}${n ? ' | Mo: ' + n : ''}`);
+    });
+    const msg = linesTxt.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
+    showToast("✓ Route Sheet copied! Opening WhatsApp...");
+    openWhatsAppChooser("", msg, "Tour Route Sheet");
+    return;
+  }
+
   const ticks = getPickingTicksMap();
   const agg = {};
-  activeOrds.forEach(o => (o.items || []).forEach(it => {
-    if (catF !== "ALL" && String(it.category || "").trim() !== catF) return;
-    const key = `${mkt}__${(it.prodId || it.name || "").toLowerCase()}`;
+  activeOrdPairs.forEach(({ o }) => (o.items || []).forEach(it => {
+    if (pickSelectedCats.size && !pickSelectedCats.has(String(it.category || "").trim())) return;
+    const key = `acc__${(it.prodId || it.name || "").toLowerCase()}`;
     if (pickingPendingOnly && ticks[key]) return;
     if (!agg[key]) agg[key] = { name: it.name, prodId: it.prodId, totalQty: 0 };
     agg[key].totalQty += Number(it.qty) || 0;
   }));
   const list = Object.values(agg).sort((a, b) => b.totalQty - a.totalQty);
   if (!list.length) { showToast("Koi pending item nahi hai"); return; }
-  const linesTxt = [`*📦 Maal Nikalne ki List (${mkt === 'ALL' ? 'All Markets' : mkt}${catF !== 'ALL' ? ' • ' + catF : ''})*`];
+  const linesTxt = [`*📦 Maal Nikalne ki List (${mktLbl}${catLbl ? ' • ' + catLbl : ''})*`];
   list.forEach((x, i) => {
     const sku = getItemSku(x);
     linesTxt.push(`${i + 1}. ${x.name}${sku ? ' [' + sku + ']' : ''} — *${x.totalQty} pcs*`);
@@ -7317,16 +7710,22 @@ function updateOrdersDashboard() {
     if (cost > 0) estProfit += Math.round((sub - (Number(o.discountAmt) || 0) - (Number(o.returnAmt) || 0)) - cost);
   });
 
+  const rangeExp = getFilteredApprovedExpenseTotal();
+  const netNtp = estProfit - rangeExp;
   const elT = document.getElementById("dashTodaySale");
   if (elT) {
     document.getElementById("dashSaleLbl").innerText = `${prefix} Sale`;
     document.getElementById("dashOrdLbl").innerText = `${prefix} Orders`;
     document.getElementById("dashBakiLbl").innerText = `${prefix} Baki`;
-    document.getElementById("dashProfitLbl").innerText = `${prefix} Profit`;
+    document.getElementById("dashProfitLbl").innerText = `${prefix} NTP`;
     elT.innerText = "₹" + totalSale;
     document.getElementById("dashMonthSale").innerText = String(list.length);
     document.getElementById("dashTotalBaki").innerText = "₹" + totalBaki;
-    document.getElementById("dashEstProfit").innerText = "₹" + estProfit;
+    document.getElementById("dashEstProfit").innerText = adminPrivacyMode ? "•••" : formatNtp(estProfit);
+    const subEl = document.getElementById("dashNetNtpSub");
+    if (subEl) {
+      subEl.innerText = rangeExp > 0 ? `Net NTP: ${formatNtp(netNtp)} (Exp ₹${rangeExp})` : "";
+    }
   }
   updateTodayTasksBadge();
 }
@@ -7357,7 +7756,9 @@ function openVasooliModal() {
 
 function renderVasooliBody() {
   const mkt = (document.getElementById("vasooliMarketFilter") || {}).value || "ALL";
+  const sortMode = (document.getElementById("vasooliSortSel") || {}).value || "DUE";
   const todayIso = new Date().toISOString().slice(0, 10);
+  const nowMs = Date.now();
   const map = {};
   let grandBaki = 0;
   orders.forEach(o => {
@@ -7365,13 +7766,26 @@ function renderVasooliBody() {
     if (baki <= 0) return;
     if (mkt !== "ALL" && (o.market || "").trim() !== mkt) return;
     const key = (o.mobile && o.mobile.length === 10) ? o.mobile : (o.customerName || "Unknown").toLowerCase();
-    if (!map[key]) map[key] = { name: o.customerName || "Customer", mobile: o.mobile || "", market: o.market || "", baki: 0, bills: 0, earliestDue: "" };
+    if (!map[key]) map[key] = { name: o.customerName || "Customer", mobile: o.mobile || "", market: o.market || "", baki: 0, bills: 0, earliestDue: "", maxPendingDays: 0 };
     map[key].baki += baki;
     map[key].bills++;
     if (o.dueDate && (!map[key].earliestDue || o.dueDate < map[key].earliestDue)) map[key].earliestDue = o.dueDate;
+    let refMs = (o.createdAt && o.createdAt.toMillis) ? o.createdAt.toMillis() : (o._createdMs || nowMs);
+    if (Array.isArray(o.payments) && o.payments.length) {
+      o.payments.forEach(pay => {
+        if (pay && pay.date) {
+          const pm = new Date(pay.date + "T00:00:00").getTime();
+          if (!isNaN(pm) && pm > refMs) refMs = pm;
+        }
+      });
+    }
+    const pDays = Math.max(0, Math.floor((nowMs - refMs) / 86400000));
+    if (pDays > map[key].maxPendingDays) map[key].maxPendingDays = pDays;
     grandBaki += baki;
   });
   const list = Object.values(map).sort((a, b) => {
+    if (sortMode === "OLDEST") return (b.maxPendingDays - a.maxPendingDays) || (b.baki - a.baki);
+    if (sortMode === "HIGHEST") return b.baki - a.baki;
     const aDue = a.earliestDue && a.earliestDue <= todayIso ? 1 : 0;
     const bDue = b.earliestDue && b.earliestDue <= todayIso ? 1 : 0;
     if (aDue !== bDue) return bDue - aDue;
@@ -7381,10 +7795,13 @@ function renderVasooliBody() {
   document.getElementById("vasooliListBody").innerHTML = list.length ? list.map(p => {
     const n = String(p.mobile || "").replace(/\D/g, "");
     const waMsg = `Namaste ${p.name},\n${appSettings.shopName} mein aapka kul baki payment ₹${p.baki} (${p.bills} bill) pending hai.\nKripya jaldi clear kar dein. Dhanyawad!`;
+    const dayBadge = p.maxPendingDays >= 15
+      ? `<span class="badge badge-red">⚠️ ${p.maxPendingDays}d pending</span>`
+      : (p.maxPendingDays > 0 ? `<span class="badge badge-org">⏳ ${p.maxPendingDays}d</span>` : `<span class="badge badge-grn">Today</span>`);
     return `<div class="list-item" style="flex-direction:column;align-items:stretch;gap:5px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;">
         <div>
-          <div style="font-weight:700;font-size:13px;">${escHtml(p.name)} ${p.mobile ? `<small style="color:#666;">(${escHtml(p.mobile)})</small>` : ''} ${getDueBadgeHtml(p.earliestDue, p.baki)}</div>
+          <div style="font-weight:700;font-size:13px;">${escHtml(p.name)} ${p.mobile ? `<small style="color:#666;">(${escHtml(p.mobile)})</small>` : ''} ${dayBadge} ${getDueBadgeHtml(p.earliestDue, p.baki)}</div>
           <div style="font-size:12px;color:var(--d);font-weight:700;">Baki: ₹${p.baki} <small style="color:#555;font-weight:500;">(${p.bills} bills${p.market ? ' • ' + escHtml(p.market) : ''})</small></div>
         </div>
       </div>
@@ -7702,6 +8119,8 @@ function renderAdminOrders() {
     return true;
   });
 
+  lastRenderedAdminOrdIds = filtered.map(x => x.o.id);
+  updateOrdBulkSelUI();
   document.getElementById("adminOrdList").innerHTML = filtered.length ? filtered.map(({ o, idx }) => {
     const dt = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleString("en-IN") : "";
     const st = o.status || "New";
@@ -7729,12 +8148,16 @@ function renderAdminOrders() {
         </div>
       </div>`;
     }).join("");
-    return `<div class="ord-card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;margin-bottom:4px;">
-        <div>
+    const isOrdSel = selectedOrdIds.has(o.id);
+    return `<div class="ord-card" style="${isOrdSel ? 'border-color:var(--p);background:#eff6ff;' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px;">
+        <div style="display:flex;align-items:flex-start;gap:6px;min-width:0;flex:1;">
+          <input type="checkbox" class="prod-sel-chk" style="margin-top:2px;" ${isOrdSel ? 'checked' : ''} onchange="toggleSelectOrder('${escHtml(o.id)}')" />
+          <div style="min-width:0;">
           <strong>${escHtml(o.customerName)} (${o.mobile})</strong>
           ${o.market ? `<span class="badge">${escHtml(o.market)}</span>` : ''}
           ${o.orderBy ? `<span class="badge badge-pur">By: ${escHtml(o.orderBy)}</span>` : ''} ${st === "Hold" ? `<span class="badge badge-org">⏳ HOLD MAAL</span>` : ''}
+          </div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button class="btn-sm" style="background:var(--p);padding:3px 6px;" onclick="openAdminOrderEdit(${idx})">Edit/Bill</button>
@@ -8607,7 +9030,7 @@ function renderExpensesModalBody() {
       if (cost > 0) monthGrossProfit += Math.round((sub - (Number(o.discountAmt) || 0) - (Number(o.returnAmt) || 0)) - cost);
     });
     const netMonthProfit = monthGrossProfit - monthExp;
-    document.getElementById("expSummaryBox").innerHTML = `Today Kharcha: ₹${todayExp} | Approved Month Kharcha: ₹${monthExp}${pendingCnt ? ` | <span style="color:#dc2626;">${pendingCnt} Pending</span>` : ''}<br>Month Gross Profit: ₹${monthGrossProfit} − Kharcha ₹${monthExp} = <strong style="color:${netMonthProfit >= 0 ? '#166534' : '#b91c1c'};">Net Profit: ₹${netMonthProfit}</strong>`;
+    document.getElementById("expSummaryBox").innerHTML = `Today Kharcha: ₹${todayExp} | Approved Month Kharcha: ₹${monthExp}${pendingCnt ? ` | <span style="color:#dc2626;">${pendingCnt} Pending</span>` : ''}<div class="priv-secret" style="margin-top:3px;">Month NTP: <strong>${formatNtp(monthGrossProfit)}</strong> • Net NTP: <strong style="color:${netMonthProfit >= 0 ? '#166534' : '#b91c1c'};">${formatNtp(netMonthProfit)}</strong></div>`;
   }
   const sorted = [...visible].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   document.getElementById("expensesListBody").innerHTML = sorted.length ? sorted.slice(0, 60).map(e => {
@@ -9296,16 +9719,26 @@ function startOrderForShop(shopId) {
 function updateActiveShopOrderBanner() {
   const bar = document.getElementById("activeShopOrderBanner");
   const txt = document.getElementById("activeShopOrderTxt");
+  const repBtn = document.getElementById("activeShopRepeatBtn");
   if (!bar || !txt) return;
-  if (!pendingShopOrder) { bar.classList.add("hidden"); return; }
-  const baki = pendingShopOrder.mobile.length === 10 ? getPartyTotalBakiByMobile(pendingShopOrder.mobile) : 0;
-  txt.innerText = `🛒 Ordering: ${pendingShopOrder.shopName}${pendingShopOrder.market ? ' (' + pendingShopOrder.market + ')' : ''} • ${pendingShopOrder.payTerm}${baki > 0 ? ' • ⚠️ Baki ₹' + baki : ''}`;
+  if (!pendingShopOrder) {
+    bar.classList.add("hidden");
+    if (repBtn) repBtn.classList.add("hidden");
+    return;
+  }
+  const baki = (pendingShopOrder.mobile || "").length === 10 ? getPartyTotalBakiByMobile(pendingShopOrder.mobile) : 0;
+  txt.innerText = `🛒 Ordering: ${pendingShopOrder.shopName}${pendingShopOrder.market ? ' (' + pendingShopOrder.market + ')' : ''} • ${pendingShopOrder.payTerm || 'Cash Only'}${baki > 0 ? ' • ⚠️ Baki ₹' + baki : ''}`;
+  if (repBtn) {
+    const lastOrd = findLatestOrderForParty(pendingShopOrder.mobile, pendingShopOrder.shopName);
+    repBtn.classList.toggle("hidden", !lastOrd);
+  }
   bar.classList.remove("hidden");
 }
 
 function clearPendingShopOrder() {
   pendingShopOrder = null;
   updateActiveShopOrderBanner();
+  if (isFieldOrderMode()) renderCustomerProducts();
 }
 
 function openShopHistoryModal(shopId) {
@@ -12218,6 +12651,339 @@ async function applyVasooliToPartyUnpaidOrders(mob, shopName, amt, mode, dateIso
     adjusted += applyAmt;
   }
   return adjusted;
+}
+
+
+// =========================================================================
+// V14 ENGINE: NTP XX-XX-X DISGUISE, PRIVACY MODE, BULK ORDER STATUS,
+// LOW MARGIN FILTER, QUICK PARTY & CART SEARCH, REPEAT LAST & RESTORE BACKUP
+// =========================================================================
+let adminPrivacyMode = false;
+let adminLowMarginOnly = false;
+let selectedOrdIds = new Set();
+let lastRenderedAdminOrdIds = [];
+
+function formatNtp(val) {
+  const num = Math.round(Number(val) || 0);
+  const neg = num < 0;
+  const s = String(Math.abs(num));
+  if (s.length <= 2) return (neg ? "-" : "") + s;
+  const parts = [];
+  for (let i = 0; i < s.length; i += 2) {
+    parts.push(s.slice(i, i + 2));
+  }
+  return (neg ? "-" : "") + parts.join("-");
+}
+
+function toggleAdminPrivacyMode() {
+  adminPrivacyMode = !adminPrivacyMode;
+  document.body.classList.toggle("privacy-on", adminPrivacyMode);
+  const btn = document.getElementById("adminPrivacyBtn");
+  if (btn) {
+    btn.style.background = adminPrivacyMode ? "#dc2626" : "rgba(255,255,255,.2)";
+    btn.innerText = adminPrivacyMode ? "🙈 ON" : "🙈";
+  }
+  updateOrdersDashboard();
+  if (!document.getElementById("adminOrdModal").classList.contains("hidden")) recalcAdminOrder();
+  showToast(adminPrivacyMode ? "🙈 Privacy Mode ON (NTP & Costs Hidden)" : "👁️ Privacy Mode OFF");
+}
+
+function getFilteredApprovedExpenseTotal() {
+  const dateF = (document.getElementById("adminOrdDateFilter") || {}).value || "ALL";
+  const fromStr = (document.getElementById("adminOrdFromDate") || {}).value || "";
+  const toStr = (document.getElementById("adminOrdToDate") || {}).value || "";
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const weekAgoIso = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const curYm = todayIso.slice(0, 7);
+  let tot = 0;
+  expenses.forEach(e => {
+    if ((e.status || "Approved") !== "Approved") return;
+    const d = String(e.date || "");
+    if (dateF === "TODAY" && d !== todayIso) return;
+    if (dateF === "WEEK" && d < weekAgoIso) return;
+    if (dateF === "MONTH" && !d.startsWith(curYm)) return;
+    if (dateF === "CUSTOM") {
+      if (fromStr && d < fromStr) return;
+      if (toStr && d > toStr) return;
+    }
+    tot += Number(e.amt) || 0;
+  });
+  return tot;
+}
+
+function toggleAdminLowMarginFilter() {
+  adminLowMarginOnly = !adminLowMarginOnly;
+  adminProdPageLimit = 50;
+  const btn = document.getElementById("adminLowMarginBtn");
+  if (btn) {
+    btn.style.background = adminLowMarginOnly ? "var(--d)" : "#b45309";
+    btn.innerText = adminLowMarginOnly ? "Showing Low Margin" : "⚠️ Low Margin";
+  }
+  renderAdminProducts();
+}
+
+function updateOrdBulkSelUI() {
+  const el = document.getElementById("ordBulkSelCnt");
+  if (el) el.innerText = String(selectedOrdIds.size);
+}
+function toggleSelectOrder(id) {
+  if (selectedOrdIds.has(id)) selectedOrdIds.delete(id); else selectedOrdIds.add(id);
+  renderAdminOrders();
+}
+function selectAllVisibleOrders() {
+  lastRenderedAdminOrdIds.forEach(id => selectedOrdIds.add(id));
+  renderAdminOrders();
+}
+function clearSelectedOrders() {
+  selectedOrdIds.clear();
+  renderAdminOrders();
+}
+async function applyBulkOrderStatus(targetStatus) {
+  if (!selectedOrdIds.size) { alert("Pehle neeche se kam se kam 1 order checkbox (☑) tick karein."); return; }
+  if (!confirm(`Selected ${selectedOrdIds.size} order(s) ko "${targetStatus}" mark karein?`)) return;
+  const ids = Array.from(selectedOrdIds);
+  const nowMs = Date.now();
+  try {
+    for (let i = 0; i < ids.length; i += 400) {
+      const batch = db.batch();
+      ids.slice(i, i + 400).forEach(oid => {
+        const o = orders.find(x => x.id === oid);
+        if (!o) return;
+        o.status = targetStatus;
+        o.updatedAtMs = nowMs;
+        batch.update(db.collection("orders").doc(oid), { status: targetStatus, updatedAtMs: nowMs });
+      });
+      await batch.commit();
+    }
+    selectedOrdIds.clear();
+    saveAdminSnapshotToCache();
+    renderAdminOrders();
+    showToast(`✓ ${ids.length} order(s) marked ${targetStatus}!`);
+  } catch (e) {
+    alert("Bulk Order Error: " + e.message);
+  }
+}
+
+function buildSearchablePartiesList() {
+  const seen = new Set();
+  const out = [];
+  shops.forEach(s => {
+    if (!isShopAllowedForActiveSalesman(s)) return;
+    const mob = String(s.mobile || "").replace(/\D/g, "");
+    const key = mob.length === 10 ? ("m_" + mob) : ("n_" + String(s.shopName || "").trim().toLowerCase());
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ shopId: s.id, name: s.shopName || "", mobile: mob, market: s.market || "", payTerm: s.payTerm || "Cash Only", baki: mob.length === 10 ? getPartyTotalBakiByMobile(mob) : 0 });
+  });
+  if (!isSalesmanMode || !getAllowedAreasForActiveSalesman()) {
+    customers.forEach(c => {
+      const mob = String(c.mobile || "").replace(/\D/g, "");
+      const key = mob.length === 10 ? ("m_" + mob) : ("n_" + String(c.name || "").trim().toLowerCase());
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ shopId: "", name: c.name || mob, mobile: mob, market: "", payTerm: "Cash Only", baki: mob.length === 10 ? getPartyTotalBakiByMobile(mob) : 0 });
+    });
+  }
+  return out;
+}
+
+function findLatestOrderForParty(mob, name) {
+  const m = String(mob || "").replace(/\D/g, "");
+  const nm = String(name || "").trim().toLowerCase();
+  for (const o of orders) {
+    if (o.status === "Cancelled" || o.status === "Hold" || !Array.isArray(o.items) || !o.items.length) continue;
+    if (m.length === 10 && String(o.mobile || "").replace(/\D/g, "") === m) return o;
+    if (nm && nm !== "customer" && nm !== "walk-in party" && String(o.customerName || "").trim().toLowerCase() === nm) return o;
+  }
+  return null;
+}
+
+function renderFieldQuickPartyList() {
+  const inp = document.getElementById("fieldQuickPartyInp");
+  const box = document.getElementById("fieldQuickPartyResults");
+  if (!inp || !box) return;
+  const q = inp.value.trim().toLowerCase();
+  if (q.length < 1) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+  const all = buildSearchablePartiesList();
+  const list = all.filter(p => `${p.name} ${p.mobile} ${p.market}`.toLowerCase().includes(q)).slice(0, 20);
+  if (!list.length) {
+    box.innerHTML = `<div style="padding:7px;font-size:11px;color:var(--m);text-align:center;">Koi party nahi mili.</div>`;
+    box.classList.remove("hidden");
+    return;
+  }
+  box.innerHTML = list.map(p => `
+    <div class="vn-search-item" onclick="selectFieldQuickParty('${escJsAttr(p.shopId)}','${escJsAttr(p.name)}','${escJsAttr(p.mobile)}','${escJsAttr(p.market)}','${escJsAttr(p.payTerm)}')">
+      <div style="min-width:0;">
+        <div style="font-weight:700;">${escHtml(p.name)}</div>
+        <div style="font-size:10px;color:#64748b;">${p.market ? '📍 ' + escHtml(p.market) + ' • ' : ''}${p.mobile ? '📞 ' + escHtml(p.mobile) : 'No mobile'}</div>
+      </div>
+      ${p.baki > 0 ? `<span class="badge badge-red">Baki ₹${p.baki}</span>` : `<span class="badge badge-grn">Select</span>`}
+    </div>`).join("");
+  box.classList.remove("hidden");
+}
+
+function selectFieldQuickParty(shopId, name, mobile, market, payTerm) {
+  pendingShopOrder = { shopId: shopId || "", shopName: name || "", mobile: mobile || "", market: market || "", payTerm: payTerm || "Cash Only" };
+  const inp = document.getElementById("fieldQuickPartyInp"); if (inp) inp.value = "";
+  const box = document.getElementById("fieldQuickPartyResults"); if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+  updateActiveShopOrderBanner();
+  saveFieldCartDraft();
+  renderCustomerProducts();
+  updateCartBar();
+  showToast(`✓ Party selected: ${name}`);
+}
+
+function renderCartPartySearchList() {
+  const inp = document.getElementById("cartPartySearchInp");
+  const box = document.getElementById("cartPartySearchResults");
+  if (!inp || !box) return;
+  const q = inp.value.trim().toLowerCase();
+  if (q.length < 1) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+  const all = buildSearchablePartiesList();
+  const list = all.filter(p => `${p.name} ${p.mobile} ${p.market}`.toLowerCase().includes(q)).slice(0, 20);
+  if (!list.length) {
+    box.innerHTML = `<div style="padding:7px;font-size:11px;color:var(--m);text-align:center;">Koi party nahi mili — neeche manually dalein.</div>`;
+    box.classList.remove("hidden");
+    return;
+  }
+  box.innerHTML = list.map(p => `
+    <div class="vn-search-item" onclick="selectCartPartyFromSearch('${escJsAttr(p.shopId)}','${escJsAttr(p.name)}','${escJsAttr(p.mobile)}','${escJsAttr(p.market)}','${escJsAttr(p.payTerm)}')">
+      <div style="min-width:0;">
+        <div style="font-weight:700;">${escHtml(p.name)}</div>
+        <div style="font-size:10px;color:#64748b;">${p.market ? '📍 ' + escHtml(p.market) + ' • ' : ''}${p.mobile ? '📞 ' + escHtml(p.mobile) : 'No mobile'}</div>
+      </div>
+      ${p.baki > 0 ? `<span class="badge badge-red">Baki ₹${p.baki}</span>` : `<span class="badge badge-grn">Select</span>`}
+    </div>`).join("");
+  box.classList.remove("hidden");
+}
+
+function selectCartPartyFromSearch(shopId, name, mobile, market, payTerm) {
+  document.getElementById("custMobileOrder").value = mobile || "";
+  document.getElementById("custName").value = name || "";
+  document.getElementById("custMarket").value = market || "";
+  pendingShopOrder = { shopId: shopId || "", shopName: name || "", mobile: mobile || "", market: market || "", payTerm: payTerm || "Cash Only" };
+  updateActiveShopOrderBanner();
+  const inp = document.getElementById("cartPartySearchInp"); if (inp) inp.value = "";
+  const box = document.getElementById("cartPartySearchResults"); if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+  onCartMobileInput();
+  if (!mobile || mobile.length !== 10) {
+    updateCartRepeatLastOrderBox(mobile, name);
+    renderCartModalItems();
+  }
+  showToast(`✓ Party filled: ${name}`);
+}
+
+function updateCartRepeatLastOrderBox(mob, name) {
+  const box = document.getElementById("cartRepeatLastBox");
+  const txt = document.getElementById("cartRepeatLastTxt");
+  if (!box || !txt) return;
+  if (!isFieldOrderMode()) { box.classList.add("hidden"); return; }
+  const lastOrd = findLatestOrderForParty(mob, name);
+  if (!lastOrd) { box.classList.add("hidden"); return; }
+  const dt = lastOrd.createdAt && lastOrd.createdAt.toDate ? lastOrd.createdAt.toDate().toLocaleDateString("en-IN") : "";
+  txt.innerText = `📜 Last Order (${dt || 'Recent'}): ${lastOrd.totalPcs || 0} pcs • ₹${lastOrd.totalAmt || 0}`;
+  box.classList.remove("hidden");
+}
+
+function addLastOrderItemsToFieldCart(lastOrd) {
+  if (!lastOrd || !Array.isArray(lastOrd.items)) return 0;
+  let added = 0, skipped = 0;
+  const stepStrict = appSettings.strictSet !== false;
+  lastOrd.items.forEach(it => {
+    let p = it.prodId ? products.find(x => x.id === it.prodId) : products.find(x => x.name === it.name);
+    if (!p || p.outOfStock) { skipped++; return; }
+    const cat = categories.find(c => c.id === p.categoryId);
+    if (cat && cat.offSeason) { skipped++; return; }
+    const moq = Number(p.moq) || 1;
+    const rawQ = Number(it.qty) || moq;
+    cart[p.id] = stepStrict ? Math.max(moq, Math.ceil(rawQ / moq) * moq) : Math.max(moq, rawQ);
+    added++;
+  });
+  saveFieldCartDraft();
+  renderCustomerProducts();
+  updateCartBar();
+  showToast(added > 0 ? (skipped ? `✓ ${added} items added (${skipped} OOS)` : `✓ ${added} items added from Last Order!`) : "Last order ke items abhi Out of Stock hain.");
+  return added;
+}
+
+function repeatActivePartyLastOrder() {
+  if (!pendingShopOrder) return;
+  const lastOrd = findLatestOrderForParty(pendingShopOrder.mobile, pendingShopOrder.shopName);
+  if (!lastOrd) { showToast("Koi purana order nahi mila"); return; }
+  if (addLastOrderItemsToFieldCart(lastOrd) > 0) openCartModal();
+}
+
+function repeatSelectedCartPartyLastOrder() {
+  const mob = (document.getElementById("custMobileOrder").value || "").replace(/\D/g, "");
+  const nm = (document.getElementById("custName").value || "").trim();
+  const lastOrd = findLatestOrderForParty(mob, nm);
+  if (!lastOrd) { showToast("Koi purana order nahi mila"); return; }
+  if (addLastOrderItemsToFieldCart(lastOrd) > 0) renderCartModalItems();
+}
+
+async function handleRestoreBackupFile(e) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const btn = document.getElementById("restoreBackupBtn");
+  try {
+    const txt = await file.text();
+    const data = JSON.parse(txt);
+    if (!data || typeof data !== "object") { alert("Invalid backup JSON file!"); return; }
+    const colPairs = [
+      ["categories", data.categories],
+      ["subcategories", data.subCategories],
+      ["products", data.products],
+      ["vouchers", data.vouchers],
+      ["customers", data.customers],
+      ["orders", data.orders],
+      ["purchases", data.purchases],
+      ["expenses", data.expenses],
+      ["visits", data.visits],
+      ["shops", data.shops],
+      ["attendance", data.attendance],
+      ["collections", data.collections],
+      ["samples", data.samples],
+      ["advances", data.advances],
+      ["rateCards", data.rateCards]
+    ].filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+    const totalDocs = colPairs.reduce((s, [, arr]) => s + arr.length, 0);
+    if (!totalDocs && !Array.isArray(data.firms)) { alert("Is backup file mein koi restore karne layak data nahi mila."); return; }
+    const summary = colPairs.map(([k, arr]) => `• ${k}: ${arr.length}`).join("\n");
+    if (!confirm(`⚠️ Restore Backup (${data.exportedAt ? String(data.exportedAt).slice(0, 10) : 'JSON'})?\n\nTotal ${totalDocs} records merge/restore honge:\n${summary}\n\n(Existing IDs update honge, naye IDs jud jayenge.) Continue?`)) return;
+
+    if (btn) { btn.innerText = "⏳ Restoring Data..."; btn.disabled = true; }
+    const nowMs = Date.now();
+    for (const [colName, arr] of colPairs) {
+      for (let i = 0; i < arr.length; i += 350) {
+        const batch = db.batch();
+        arr.slice(i, i + 350).forEach(item => {
+          if (!item || typeof item !== "object") return;
+          const docId = item.id || (colName === "customers" && item.mobile ? String(item.mobile) : ("rst_" + nowMs + "_" + Math.random().toString(36).slice(2, 8)));
+          const copy = { ...item };
+          delete copy.id;
+          if (!copy.updatedAtMs) copy.updatedAtMs = nowMs;
+          if (copy.createdAt && typeof copy.createdAt === "object" && !copy.createdAt.toDate) {
+            delete copy.createdAt;
+          }
+          batch.set(db.collection(colName).doc(String(docId)), copy, { merge: true });
+        });
+        await batch.commit();
+      }
+    }
+    if (Array.isArray(data.firms) && data.firms.length) {
+      await db.collection("settings").doc("config").set({ firms: data.firms }, { merge: true });
+    }
+    bumpCatalogMeta("lastProdUpdate");
+    bumpCatalogMeta("lastCatUpdate");
+    bumpFieldMeta();
+    await refreshAllAdminData();
+    showToast(`✓ Backup Restored (${totalDocs} records)!`);
+  } catch (err) {
+    alert("Restore Error: " + (err && err.message ? err.message : err));
+  } finally {
+    if (btn) { btn.innerText = "📤 Restore Data from Backup (.json)"; btn.disabled = false; }
+  }
 }
 
 initApp();
